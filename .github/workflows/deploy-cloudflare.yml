@@ -1,0 +1,41 @@
+name: Deploy calendario su Cloudflare Pages
+
+on:
+  push:
+    branches: [main]
+    paths: ['app/src/**', 'app/public/**', 'app/wrangler.toml', '.github/workflows/deploy-cloudflare.yml']
+  workflow_dispatch: {}
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Prepara _worker.js
+        working-directory: app
+        run: cp src/worker.js public/_worker.js
+      - name: Crea il progetto Pages (solo la prima volta)
+        working-directory: app
+        run: npx -y wrangler@4 pages project create calendario-appartamenti --production-branch main || true
+      - name: Deploy
+        working-directory: app
+        run: npx -y wrangler@4 pages deploy --project-name calendario-appartamenti --branch main --commit-dirty=true
+      - name: Segreti
+        working-directory: app
+        env:
+          PIN_MATTIA: ${{ secrets.PIN_MATTIA }}
+          PIN_GENITORI: ${{ secrets.PIN_GENITORI }}
+          PIN_SARDEGNA: ${{ secrets.PIN_SARDEGNA }}
+          SESSION_SECRET: ${{ secrets.SESSION_SECRET }}
+          INGEST_TOKEN: ${{ secrets.INGEST_TOKEN }}
+        run: |
+          node -e "const k=['PIN_MATTIA','PIN_GENITORI','PIN_SARDEGNA','SESSION_SECRET','INGEST_TOKEN'];const o={};for(const n of k){if(!process.env[n]){console.error('Manca il secret '+n);process.exit(1)}o[n]=process.env[n]}require('fs').writeFileSync('/tmp/s.json',JSON.stringify(o))"
+          npx -y wrangler@4 pages secret bulk /tmp/s.json --project-name calendario-appartamenti
+          rm -f /tmp/s.json

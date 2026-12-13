@@ -1,28 +1,20 @@
+# Calendario Appartamenti Brigadoi su Cloudflare Pages (indirizzo: calendarioappartamenti.electropinter.it)
+# Il codice server è src/worker.js: al deploy viene copiato in public/_worker.js (Pages "advanced mode").
 name = "calendario-appartamenti"
-main = "src/worker.js"
+pages_build_output_dir = "./public"
 compatibility_date = "2026-01-01"
-
-# File statici del calendario (index.html, icone, manifest)
-[assets]
-directory = "./public"
-binding = "ASSETS"
-
-# Niente cron qui: Kross blocca le richieste dai Worker Cloudflare.
-# Il controllo ogni 3 ore lo fa GitHub Actions (sync-runner.mjs) e manda i dati a /api/ingest.
-[triggers]
-crons = []
 
 [[d1_databases]]
 binding = "DB"
 database_name = "calendario-appartamenti"
 database_id = "5f3e4dd6-f1f4-4cf3-aab7-b6d413ae1e49"
 
-# Regole del preventivo (modificabili qui, poi `npx wrangler deploy`)
+# Regole del preventivo
 [vars]
 KROSS_HOTEL_ID = "appartamentibrigadoi"
 MARKUP_BOOKING = "0.20"
 MARKUP_AIRBNB = "0.15"
 CLEANING_FEE = "50"
 
-# Segreti (NON vanno in questo file), si impostano con `npx wrangler secret put NOME`:
-# PIN_MATTIA, PIN_GENITORI, PIN_SARDEGNA, SESSION_SECRET, INGEST_TOKEN
+# Segreti: li carica il workflow GitHub "Deploy calendario" dai secret del repo
+# (PIN_MATTIA, PIN_GENITORI, PIN_SARDEGNA, SESSION_SECRET, INGEST_TOKEN).
