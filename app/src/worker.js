@@ -124,6 +124,14 @@ export class Kross {
       throw new Error("Kross chiede il codice 2FA per l'utente di sync: toglilo dall'utente in Configurazione > Gestione login");
     }
     this.sec = data.sec || '';
+    // Solo nomi e tipi dei flag (niente dati personali), utile per capire blocchi di Kross
+    this.loginInfo = {
+      keys: Object.keys(data).sort(),
+      force: data.force == null ? null : (typeof data.force === 'object' ? data.force : String(data.force)),
+      expire: data.expire ?? null,
+      wizard: data.wizard ?? null,
+      first_url: data.first_url ?? null,
+    };
     return data;
   }
 
@@ -182,6 +190,7 @@ export async function collectFromKross(env, { kross } = {}) {
   const to = addDays(today, SYNC_FUTURE_DAYS);
   const k = kross || new Kross(env);
   await k.login();
+  if (env.KROSS_DEBUG) console.log('Login Kross:', JSON.stringify(k.loginInfo));
 
   const bookings = [];
   for (const r of await k.reservations(from, to)) {
