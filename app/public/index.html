@@ -97,7 +97,7 @@
   .day.we .n { color: var(--accent); }
   .day.today .n { background: var(--ink); color: #fff; }
   .day.past { background: repeating-linear-gradient(-45deg, transparent 0 6px, rgba(29,26,23,.018) 6px 12px); }
-  .bars { position: absolute; left: 0; right: 0; top: 36px; pointer-events: none; }
+  .bars { position: absolute; left: 0; right: 0; top: 36px; pointer-events: none; z-index: 3; }
   .bar { position: absolute; height: 22px; border-radius: 7px; display: flex; align-items: center; padding: 0 7px; font-size: .68rem; font-weight: 700; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: auto; cursor: pointer; box-shadow: 0 1px 2px rgba(0,0,0,.12); transition: filter .15s, transform .1s; }
   .bar:active { transform: scale(.98); filter: brightness(1.08); }
   .bar.cont-l { border-top-left-radius: 0; border-bottom-left-radius: 0; }
@@ -199,7 +199,6 @@
 
   @media (min-width: 640px) {
     .cal { margin: 16px 16px 0; }
-    .day { --wh: 92px; }
     .bar { font-size: .74rem; }
   }
 </style>
@@ -378,7 +377,7 @@ function render() {
   const last = new Date(viewY, viewM + 1, 0);
   const lanes = me.rooms.filter((r) => active.has(r.key)).map((r) => r.key);
   const laneH = 25;
-  const wh = 36 + Math.max(1, lanes.length) * laneH + 6;
+  const wh = Math.max(window.innerWidth >= 640 ? 96 : 0, 36 + Math.max(1, lanes.length) * laneH + 8);
   let html = '';
   for (let w = 0, cur = new Date(start); cur <= last || w === 0; w++) {
     const days = [];
