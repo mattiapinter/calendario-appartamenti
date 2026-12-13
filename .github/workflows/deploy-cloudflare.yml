@@ -24,9 +24,6 @@ jobs:
       - name: Crea il progetto Pages (solo la prima volta)
         working-directory: app
         run: npx -y wrangler@4 pages project create calendario-appartamenti --production-branch main || true
-      - name: Deploy
-        working-directory: app
-        run: npx -y wrangler@4 pages deploy --project-name calendario-appartamenti --branch main --commit-dirty=true
       - name: Segreti
         working-directory: app
         env:
@@ -39,3 +36,6 @@ jobs:
           node -e "const k=['PIN_MATTIA','PIN_GENITORI','PIN_SARDEGNA','SESSION_SECRET','INGEST_TOKEN'];const o={};for(const n of k){if(!process.env[n]){console.error('Manca il secret '+n);process.exit(1)}o[n]=process.env[n]}require('fs').writeFileSync('/tmp/s.json',JSON.stringify(o))"
           npx -y wrangler@4 pages secret bulk /tmp/s.json --project-name calendario-appartamenti
           rm -f /tmp/s.json
+      - name: Deploy
+        working-directory: app
+        run: npx -y wrangler@4 pages deploy --project-name calendario-appartamenti --branch main --commit-dirty=true
