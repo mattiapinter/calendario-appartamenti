@@ -22,4 +22,5 @@ jobs:
           KROSS_PASS: ${{ secrets.KROSS_PASS }}
           CAL_URL: ${{ secrets.CAL_URL }}
           INGEST_TOKEN: ${{ secrets.INGEST_TOKEN }}
+          KROSS_TOTP_SECRET: ${{ secrets.KROSS_TOTP_SECRET }}
           KROSS_DEBUG: '1'

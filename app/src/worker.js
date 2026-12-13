@@ -44,6 +44,24 @@ function roomFromKross(text) {
   return ROOMS.filter((r) => t.includes(r.kross)).map((r) => r.key);
 }
 
+// Codice 2FA (TOTP, come Google Authenticator) dal segreto base32 mostrato da Kross
+export async function totp(secretB32, time = Date.now()) {
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+  const clean = String(secretB32).toUpperCase().replace(/[^A-Z2-7]/g, '');
+  let bits = '';
+  for (const c of clean) bits += alphabet.indexOf(c).toString(2).padStart(5, '0');
+  const bytes = new Uint8Array(Math.floor(bits.length / 8));
+  for (let i = 0; i < bytes.length; i++) bytes[i] = parseInt(bits.slice(i * 8, i * 8 + 8), 2);
+  const counter = Math.floor(time / 1000 / 30);
+  const msg = new Uint8Array(8);
+  for (let i = 7, c = counter; i >= 0; i--, c = Math.floor(c / 256)) msg[i] = c & 0xff;
+  const key = await crypto.subtle.importKey('raw', bytes, { name: 'HMAC', hash: 'SHA-1' }, false, ['sign']);
+  const h = new Uint8Array(await crypto.subtle.sign('HMAC', key, msg));
+  const o = h[h.length - 1] & 0xf;
+  const n = ((h[o] & 0x7f) << 24) | (h[o + 1] << 16) | (h[o + 2] << 8) | h[o + 3];
+  return String(n % 1e6).padStart(6, '0');
+}
+
 // ─── KROSSBOOKING CLIENT ─────────────────────────────────────────
 // Usa la stessa API (v6) del pannello web, con un utente dedicato senza 2FA.
 export class Kross {
@@ -51,6 +69,7 @@ export class Kross {
     this.hotel = (env.KROSS_HOTEL_ID || 'appartamentibrigadoi').toLowerCase();
     this.user = env.KROSS_USER;
     this.pass = env.KROSS_PASS;
+    this.totpSecret = env.KROSS_TOTP_SECRET || '';
     this.origin = env.KROSS_ORIGIN || `https://${this.hotel}.krossbooking.com`; // KROSS_ORIGIN solo per test locali
     this.base = `${this.origin}/api/v6`;
     this.cookies = new Map();
@@ -118,10 +137,19 @@ export class Kross {
       const m = html.match(/<meta[^>]+name=["']app-version["'][^>]+content=["']([^"']*)["']/i);
       if (m) this.appVersion = m[1];
     } catch { /* non bloccante */ }
-    const res = await this.call('/auth/login', { hotel_id: this.hotel, username: this.user, password: this.pass });
-    const data = (res && res.data) || res || {};
-    if (data['2fa'] || data['2fa_type']) {
-      throw new Error("Kross chiede il codice 2FA per l'utente di sync: toglilo dall'utente in Configurazione > Gestione login");
+    const creds = { hotel_id: this.hotel, username: this.user, password: this.pass };
+    const res = await this.call('/auth/login', creds);
+    let data = (res && res.data) || res || {};
+    if (data['2fa']) {
+      // 2FA con Google Authenticator: il codice lo calcoliamo dal segreto KROSS_TOTP_SECRET
+      if (!this.totpSecret) throw new Error('Kross chiede il codice 2FA: manca il segreto KROSS_TOTP_SECRET');
+      const devices = Array.isArray(data.devices) ? data.devices : [];
+      const dev = devices.find((d) => d && d['2fa_type'] === 'google') || {};
+      const res2 = await this.call('/auth/login', {
+        ...dev, ...creds, '2fa_type': 'google', '2fa_code': await totp(this.totpSecret), '2fa_trust': true,
+      });
+      data = (res2 && res2.data) || res2 || {};
+      if (data['2fa']) throw new Error('Kross ha rifiutato il codice 2FA: controlla KROSS_TOTP_SECRET');
     }
     this.sec = data.sec || '';
     // Solo nomi e tipi dei flag (niente dati personali), utile per capire blocchi di Kross
