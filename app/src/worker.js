@@ -258,6 +258,8 @@ export async function collectFromKross(env, { kross } = {}) {
   }
 
   const days = [];
+  let warning = '';
+  try {
   for (let a = today; a < to; a = addDays(a, 61)) {
     const b = addDays(a, 60) < to ? addDays(a, 60) : to;
     const d = await k.pap(a, b);
@@ -277,12 +279,17 @@ export async function collectFromKross(env, { kross } = {}) {
       }
     }
   }
-  return { from, to, bookings, days };
+  } catch (e) {
+    // Le prenotazioni arrivano lo stesso; i prezzi restano quelli dell'ultimo giro riuscito
+    days.length = 0;
+    warning = `Prezzi non aggiornati: ${e.message}`;
+  }
+  return { from, to, bookings, days, warning };
 }
 
 export async function applySync(env, payload) {
   const started = nowIso();
-  const { from, to, bookings = [], days = [] } = payload || {};
+  const { from, to, bookings = [], days = [], warning = '' } = payload || {};
   if (!isDate(from) || !isDate(to)) throw new Error('Payload non valido');
   const stmts = bookings.filter((b) => ROOMS.some((r) => r.key === b.room) && isDate(b.arrival)).map((b) =>
     env.DB.prepare(`
@@ -314,8 +321,8 @@ export async function applySync(env, payload) {
       d.room, d.date, d.price ?? null, d.min_stay ?? null, d.free ?? null, d.closed ? 1 : 0));
   await runBatches(env, dayStmts);
   const summary = { bookings: stmts.length, removed: gone.meta ? gone.meta.changes : 0, days: dayStmts.length };
-  await setMeta(env, { last_sync_ok: nowIso(), last_sync_error: '', last_sync_summary: JSON.stringify(summary) });
-  return { ok: true, ...summary };
+  await setMeta(env, { last_sync_ok: nowIso(), last_sync_error: warning ? `${nowIso()} ${String(warning).slice(0, 300)}` : '', last_sync_summary: JSON.stringify(summary) });
+  return { ok: true, ...summary, warning };
 }
 
 // Tentativo diretto dal Worker (funziona solo se Kross non blocca Cloudflare)

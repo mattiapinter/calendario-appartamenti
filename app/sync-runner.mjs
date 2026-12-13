@@ -21,6 +21,7 @@ try {
   if (!res.ok) throw new Error(`Calendario: HTTP ${res.status} ${out.error || ''}`);
   // Nei log solo i numeri, mai dati degli ospiti
   console.log(`OK: ${out.bookings} prenotazioni, ${out.removed} tolte, ${out.days} giorni di prezzi`);
+  if (payload.warning) console.log(`Attenzione: ${payload.warning}`);
 } catch (e) {
   console.error(`Errore: ${e.message}`);
   await post({ error: e.message }).catch(() => {});
