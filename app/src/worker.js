@@ -147,20 +147,19 @@ export class Kross {
         console.log('Segreto TOTP:', JSON.stringify({ lunghezza: raw.length, spazi: /\s/.test(raw), minuscole: /[a-z]/.test(raw), cifre_0189: /[0189]/.test(raw), altri: /[^A-Za-z0-9\s=]/.test(raw), valido_base32: raw.toUpperCase().replace(/[\s=]/g, '').replace(/[A-Z2-7]/g, '').length === 0 }));
       }
       if (this.debug) console.log('2FA Kross:', JSON.stringify({ keys: Object.keys(data).sort(), devices: devices.map((d) => ({ keys: Object.keys(d || {}).sort(), type: d && d['2fa_type'] })) }));
-      const candidates = [
-        ...devices.filter((d) => d && ['google', 'app'].includes(d['2fa_type'])),
-        { '2fa_type': 'google' },
-      ];
+      const dev = devices.find((d) => d && d['2fa_type'] === 'google') || { '2fa_type': 'google' };
+      // Provo il codice attuale e quelli dei 30 secondi prima/dopo (orologi non allineati)
       let lastErr = null;
-      for (const dev of candidates) {
+      for (const shift of [0, -30000, 30000]) {
         try {
           const res2 = await this.call('/auth/login', {
-            ...dev, ...creds, '2fa_type': dev['2fa_type'], '2fa_code': await totp(this.totpSecret), '2fa_trust': true,
+            ...dev, ...creds, '2fa_type': 'google', '2fa_code': await totp(this.totpSecret, Date.now() + shift), '2fa_trust': true,
           });
           data = (res2 && res2.data) || res2 || {};
           lastErr = null;
+          if (this.debug) console.log(`2FA ok (scarto ${shift / 1000}s)`);
           break;
-        } catch (e) { lastErr = e; if (this.debug) console.log(`2FA tipo ${dev['2fa_type']}: ${e.message}`); }
+        } catch (e) { lastErr = e; if (this.debug) console.log(`2FA scarto ${shift / 1000}s: ${e.message}`); }
       }
       if (lastErr) throw lastErr;
       if (data['2fa']) throw new Error('Kross ha rifiutato il codice 2FA: controlla KROSS_TOTP_SECRET');
