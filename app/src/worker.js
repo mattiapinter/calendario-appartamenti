@@ -70,6 +70,7 @@ export class Kross {
     this.user = env.KROSS_USER;
     this.pass = env.KROSS_PASS;
     this.totpSecret = env.KROSS_TOTP_SECRET || '';
+    this.debug = !!env.KROSS_DEBUG;
     this.origin = env.KROSS_ORIGIN || `https://${this.hotel}.krossbooking.com`; // KROSS_ORIGIN solo per test locali
     this.base = `${this.origin}/api/v6`;
     this.cookies = new Map();
@@ -144,11 +145,23 @@ export class Kross {
       // 2FA con Google Authenticator: il codice lo calcoliamo dal segreto KROSS_TOTP_SECRET
       if (!this.totpSecret) throw new Error('Kross chiede il codice 2FA: manca il segreto KROSS_TOTP_SECRET');
       const devices = Array.isArray(data.devices) ? data.devices : [];
-      const dev = devices.find((d) => d && d['2fa_type'] === 'google') || {};
-      const res2 = await this.call('/auth/login', {
-        ...dev, ...creds, '2fa_type': 'google', '2fa_code': await totp(this.totpSecret), '2fa_trust': true,
-      });
-      data = (res2 && res2.data) || res2 || {};
+      if (this.debug) console.log('2FA Kross:', JSON.stringify({ keys: Object.keys(data).sort(), devices: devices.map((d) => ({ keys: Object.keys(d || {}).sort(), type: d && d['2fa_type'] })) }));
+      const candidates = [
+        ...devices.filter((d) => d && ['google', 'app'].includes(d['2fa_type'])),
+        { '2fa_type': 'google' },
+      ];
+      let lastErr = null;
+      for (const dev of candidates) {
+        try {
+          const res2 = await this.call('/auth/login', {
+            ...dev, ...creds, '2fa_type': dev['2fa_type'], '2fa_code': await totp(this.totpSecret), '2fa_trust': true,
+          });
+          data = (res2 && res2.data) || res2 || {};
+          lastErr = null;
+          break;
+        } catch (e) { lastErr = e; if (this.debug) console.log(`2FA tipo ${dev['2fa_type']}: ${e.message}`); }
+      }
+      if (lastErr) throw lastErr;
       if (data['2fa']) throw new Error('Kross ha rifiutato il codice 2FA: controlla KROSS_TOTP_SECRET');
     }
     this.sec = data.sec || '';
