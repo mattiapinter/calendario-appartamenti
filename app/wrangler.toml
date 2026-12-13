@@ -22,7 +22,8 @@ database_id = "5f3e4dd6-f1f4-4cf3-aab7-b6d413ae1e49"
 KROSS_HOTEL_ID = "appartamentibrigadoi"
 MARKUP_BOOKING = "0.20"
 MARKUP_AIRBNB = "0.15"
-CLEANING_FEE = "50"
+CLEANING_FEE = "0"        # pulizia finale gia inclusa nel listino
+SHORT_STAY_MARKUP = "0.15" # sotto le 7 notti
 
 # Segreti (già impostati su Cloudflare, non vanno in questo file):
 # PIN_MATTIA, PIN_GENITORI, PIN_SARDEGNA, SESSION_SECRET, INGEST_TOKEN

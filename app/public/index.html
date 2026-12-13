@@ -573,13 +573,13 @@ async function calcQuote() {
         <div class="price"><div class="k">Booking.com<small>${pct(p.markups.booking)} sulle notti</small></div><div class="p">${eur(p.booking)}</div></div>
         <div class="price"><div class="k">Airbnb<small>${pct(p.markups.airbnb)} sulle notti</small></div><div class="p">${eur(p.airbnb)}</div></div>
       </div>
-      <div class="breakdown">${r.nights} notti ${eur(p.base)} + pulizie ${eur(p.cleaning)}. ${esc(r.note)}.</div>
+      <div class="breakdown">${r.nights} notti ${eur(p.base)}${p.cleaning ? ` + pulizie ${eur(p.cleaning)}` : ''}${r.shortStay ? ` (soggiorno breve: +${Math.round(r.shortStay * 100)}% a notte)` : ''}. ${esc(r.note)}.</div>
       <details class="nights"><summary>Prezzo notte per notte</summary>
         <div class="nlist">${r.perNight.map((n) => `<span>${fmtLong(n.date)}</span><span>${eur(n.price)}</span>`).join('')}</div>
       </details>
       <div class="actions"><button class="btn soft" id="qCopy">Copia testo per l'ospite</button></div>`;
     $('qCopy').onclick = async () => {
-      const t = `${room.name}, dal ${fmtLong(r.from)} al ${fmtLong(r.to)} (${r.nights} notti): ${eur(p.direct)} pulizie incluse, tassa di soggiorno esclusa.`;
+      const t = `${room.name}, dal ${fmtLong(r.from)} al ${fmtLong(r.to)} (${r.nights} notti): ${eur(p.direct)}. ${r.note}.`;
       try { await navigator.clipboard.writeText(t); toast('Testo copiato'); } catch { toast(t); }
     };
   } catch (e) { if (e.message !== 'auth') box.innerHTML = `<div class="banner bad">${esc(e.message)}</div>`; }

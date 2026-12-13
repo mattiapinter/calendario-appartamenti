@@ -484,10 +484,21 @@ async function apiQuote(env, s, url) {
     perNight.push({ date: d, price: Number(x.price) });
   }
   const minStay = byDate[from] && byDate[from].min_stay ? Number(byDate[from].min_stay) : null;
-  const cleaning = Number(env.CLEANING_FEE ?? 50);
+  const cleaning = Number(env.CLEANING_FEE ?? 0);
   const mBooking = Number(env.MARKUP_BOOKING ?? 0.20);
   const mAirbnb = Number(env.MARKUP_AIRBNB ?? 0.15);
   const round = (n) => Math.round(n);
+  // Listino: sotto le 7 notti il prezzo notte sale del 15% (arrotondato ai 5 euro)
+  const shortMarkup = Number(env.SHORT_STAY_MARKUP ?? 0.15);
+  const isShort = nights < 7;
+  if (isShort && shortMarkup > 0) {
+    base = 0;
+    for (const n of perNight) {
+      if (n.price == null) continue;
+      n.price = Math.round((n.price * (1 + shortMarkup)) / 5) * 5;
+      base += n.price;
+    }
+  }
   const available = conflicts.length === 0 && closed.length === 0;
   return json({
     room, from, to, nights, available, conflicts, closed, missing,
@@ -501,7 +512,9 @@ async function apiQuote(env, s, url) {
       airbnb: round(base * (1 + mAirbnb)) + cleaning,
       markups: { booking: mBooking, airbnb: mAirbnb },
     },
-    note: 'Tassa di soggiorno esclusa',
+    shortStay: isShort && shortMarkup > 0 ? shortMarkup : 0,
+    note: room === 'tone' ? 'Biancheria, pulizia finale e tassa di soggiorno incluse'
+      : 'Biancheria e pulizia finale incluse; tassa di soggiorno esclusa (2,50 euro a persona a notte)',
   });
 }
 

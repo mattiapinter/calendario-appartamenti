@@ -31,10 +31,11 @@ Lenzuola (Non indicato / Lenzuola da mettere / Le porta il cliente) e telefono l
 ## Preventivo
 
 Prezzo base = somma dei prezzi notte della tariffa Standard su Kross.
-- Diretta = base + 50 EUR pulizie
-- Booking = base +20% + 50 EUR pulizie
-- Airbnb = base +15% + 50 EUR pulizie
-- Tassa di soggiorno sempre esclusa
+- Diretta = base (pulizia finale già inclusa nel listino)
+- Booking = base +20%
+- Airbnb = base +15%
+- Sotto le 7 notti ogni notte costa il 15% in più (arrotondato ai 5 euro), come nel listino
+- Tassa di soggiorno: inclusa a Casa Tone, esclusa in Sardegna (2,50 euro a persona a notte)
 
 Le percentuali e le pulizie si cambiano in `wrangler.toml` (sezione `[vars]`), poi `npx wrangler deploy`.
 Il preventivo controlla anche prenotazioni sovrapposte, blocchi e soggiorno minimo impostati su Kross.
