@@ -1,0 +1,24 @@
+name: Sync Kross -> calendario
+
+on:
+  schedule:
+    - cron: '7 */3 * * *'   # ogni 3 ore (UTC)
+  workflow_dispatch: {}       # pulsante "Run workflow" per lanciarlo a mano
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Kross -> Cloudflare
+        working-directory: app
+        run: node sync-runner.mjs
+        env:
+          KROSS_USER: ${{ secrets.KROSS_USER }}
+          KROSS_PASS: ${{ secrets.KROSS_PASS }}
+          CAL_URL: ${{ secrets.CAL_URL }}
+          INGEST_TOKEN: ${{ secrets.INGEST_TOKEN }}

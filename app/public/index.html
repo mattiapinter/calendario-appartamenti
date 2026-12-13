@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Calendario Brigadoi</title>
+<link rel="icon" href="icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#F6F1E9">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Calendario">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --paper: #F6F1E9;
+    --card: #FFFDF9;
+    --ink: #1D1A17;
+    --ink-2: #4B4540;
+    --muted: #8C857C;
+    --line: #E6DED2;
+    --line-2: #EFE9DF;
+    --accent: #C8502A;
+    --ok: #2F7D45;
+    --warn: #B7791F;
+    --bad: #B42318;
+    --r: 18px;
+    --shadow: 0 1px 2px rgba(29,26,23,.05), 0 8px 24px rgba(29,26,23,.06);
+    --mattia: #2B6E6B; --mattia-soft: #DCEDEB;
+    --marika: #6E45A3; --marika-soft: #EAE1F6;
+    --tone:   #B5482A; --tone-soft:   #F6E0D8;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    font-family: 'DM Sans', system-ui, sans-serif; background: var(--paper); color: var(--ink);
+    min-height: 100dvh; -webkit-font-smoothing: antialiased;
+  }
+  button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  input, textarea { font: inherit; color: inherit; }
+  .serif { font-family: 'DM Serif Display', Georgia, serif; font-weight: 400; }
+  [hidden] { display: none !important; }
+
+  /* ─── PIN ─── */
+  #pin { min-height: 100dvh; display: grid; place-items: center; padding: 32px 20px calc(32px + env(safe-area-inset-bottom)); }
+  .pin-box { width: 100%; max-width: 340px; text-align: center; }
+  .mark { width: 64px; height: 64px; margin: 0 auto 18px; border-radius: 20px; background: var(--ink); display: grid; place-items: center; box-shadow: var(--shadow); }
+  .pin-box h1 { font-size: 2rem; letter-spacing: -.02em; line-height: 1.05; }
+  .pin-box p { color: var(--muted); margin-top: 6px; font-size: .95rem; }
+  .dots { display: flex; justify-content: center; gap: 14px; margin: 30px 0 26px; }
+  .dot { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--ink-2); transition: background .15s, transform .15s; }
+  .dot.on { background: var(--ink); border-color: var(--ink); transform: scale(1.05); }
+  .dots.shake { animation: shake .4s; }
+  .dots.shake .dot { border-color: var(--bad); }
+  @keyframes shake { 20%,60% { transform: translateX(-8px); } 40%,80% { transform: translateX(8px); } }
+  .pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .key { height: 64px; border-radius: 18px; background: var(--card); box-shadow: var(--shadow); font-size: 1.5rem; font-weight: 500; transition: transform .08s, background .15s; }
+  .key:active { transform: scale(.96); background: var(--line-2); }
+  .key.ghost { background: transparent; box-shadow: none; font-size: 1rem; color: var(--muted); }
+  .pin-msg { min-height: 22px; margin-top: 16px; color: var(--bad); font-size: .9rem; }
+
+  /* ─── APP ─── */
+  #app { max-width: 760px; margin: 0 auto; padding-bottom: calc(110px + env(safe-area-inset-bottom)); }
+  .top { position: sticky; top: 0; z-index: 20; background: color-mix(in srgb, var(--paper) 88%, transparent); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); padding: calc(12px + env(safe-area-inset-top)) 16px 10px; border-bottom: 1px solid var(--line); }
+  .top-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .title h1 { font-size: 1.45rem; letter-spacing: -.02em; line-height: 1.1; }
+  .title p { color: var(--muted); font-size: .8rem; margin-top: 2px; }
+  .avatar { height: 38px; padding: 0 14px 0 10px; border-radius: 999px; background: var(--card); box-shadow: var(--shadow); display: flex; align-items: center; gap: 8px; font-size: .85rem; font-weight: 600; }
+  .avatar .s { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+  .month-row { display: flex; align-items: center; gap: 8px; margin-top: 12px; }
+  .month-row .serif { flex: 1; font-size: 1.35rem; text-transform: capitalize; }
+  .nav { width: 38px; height: 38px; border-radius: 50%; background: var(--card); box-shadow: var(--shadow); display: grid; place-items: center; }
+  .nav:active { transform: scale(.94); }
+  .today-btn { height: 38px; padding: 0 14px; border-radius: 999px; border: 1.5px solid var(--line); font-size: .82rem; font-weight: 600; color: var(--ink-2); }
+  .chips { display: flex; gap: 8px; margin-top: 10px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+  .chips::-webkit-scrollbar { display: none; }
+  .chip { flex: none; display: flex; align-items: center; gap: 7px; height: 34px; padding: 0 13px 0 9px; border-radius: 999px; background: var(--card); border: 1.5px solid var(--line); font-size: .8rem; font-weight: 600; color: var(--ink-2); transition: opacity .15s; }
+  .chip i { width: 12px; height: 12px; border-radius: 4px; }
+  .chip.off { opacity: .4; }
+  .chip small { font-weight: 500; color: var(--muted); }
+
+  /* Calendario */
+  .cal { margin: 14px 12px 0; background: var(--card); border-radius: var(--r); box-shadow: var(--shadow); overflow: hidden; }
+  .dow { display: grid; grid-template-columns: repeat(7, 1fr); border-bottom: 1px solid var(--line-2); }
+  .dow div { text-align: center; padding: 10px 0 8px; font-size: .66rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  .dow div:nth-child(n+6) { color: var(--accent); }
+  .week { position: relative; display: grid; grid-template-columns: repeat(7, 1fr); border-bottom: 1px solid var(--line-2); }
+  .week:last-child { border-bottom: 0; }
+  .day { min-height: var(--wh, 76px); padding: 6px 0 0; text-align: center; border-right: 1px solid var(--line-2); cursor: default; }
+  .day:nth-child(7) { border-right: 0; }
+  .day.clickable { cursor: pointer; }
+  .day .n { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; font-size: .8rem; font-weight: 600; }
+  .day.out .n { color: var(--muted); opacity: .45; }
+  .day.we .n { color: var(--accent); }
+  .day.today .n { background: var(--ink); color: #fff; }
+  .day.past { background: repeating-linear-gradient(-45deg, transparent 0 6px, rgba(29,26,23,.018) 6px 12px); }
+  .bars { position: absolute; left: 0; right: 0; top: 36px; pointer-events: none; }
+  .bar { position: absolute; height: 22px; border-radius: 7px; display: flex; align-items: center; padding: 0 7px; font-size: .68rem; font-weight: 700; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: auto; cursor: pointer; box-shadow: 0 1px 2px rgba(0,0,0,.12); transition: filter .15s, transform .1s; }
+  .bar:active { transform: scale(.98); filter: brightness(1.08); }
+  .bar.cont-l { border-top-left-radius: 0; border-bottom-left-radius: 0; }
+  .bar.cont-r { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+  .bar .g { opacity: .85; font-weight: 600; margin-left: 4px; }
+
+  /* Agenda */
+  .section { margin: 22px 16px 0; }
+  .section h2 { font-size: 1.2rem; margin-bottom: 10px; }
+  .agenda { display: grid; gap: 10px; }
+  .ag-day { background: var(--card); border-radius: var(--r); box-shadow: var(--shadow); padding: 12px 14px; }
+  .ag-day .d { font-size: .72rem; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
+  .ag-item { display: flex; align-items: center; gap: 10px; padding: 7px 0; border-top: 1px dashed var(--line); cursor: pointer; }
+  .ag-day .ag-item:first-of-type { border-top: 0; }
+  .ag-tag { flex: none; font-size: .66rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; padding: 4px 8px; border-radius: 6px; }
+  .ag-tag.in { background: #E3F1E6; color: var(--ok); }
+  .ag-tag.out { background: #F7E7DA; color: #9A4A1C; }
+  .ag-main { flex: 1; min-width: 0; }
+  .ag-main b { display: block; font-size: .9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ag-main span { font-size: .78rem; color: var(--muted); }
+  .ag-flag { font-size: .72rem; font-weight: 700; color: var(--ok); }
+  .ag-flag.no { color: var(--warn); }
+  .empty { color: var(--muted); font-size: .9rem; padding: 14px; text-align: center; background: var(--card); border-radius: var(--r); }
+
+  .status { margin: 22px 16px 0; display: flex; align-items: center; gap: 8px; font-size: .78rem; color: var(--muted); }
+  .status i { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex: none; }
+
+  .fab { position: fixed; right: max(18px, calc(50% - 362px)); bottom: calc(22px + env(safe-area-inset-bottom)); z-index: 30; height: 58px; padding: 0 22px 0 18px; border-radius: 999px; background: var(--ink); color: #fff; display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: .95rem; box-shadow: 0 10px 30px rgba(29,26,23,.28); }
+  .fab:active { transform: scale(.97); }
+  .fab svg { width: 22px; height: 22px; }
+
+  /* Sheet */
+  .scrim { position: fixed; inset: 0; z-index: 50; background: rgba(29,26,23,.38); opacity: 0; pointer-events: none; transition: opacity .2s; }
+  .scrim.open { opacity: 1; pointer-events: auto; }
+  .sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 51; max-width: 560px; margin: 0 auto; max-height: 92dvh; overflow-y: auto; background: var(--card); border-radius: 24px 24px 0 0; padding: 10px 20px calc(22px + env(safe-area-inset-bottom)); transform: translateY(105%); transition: transform .28s cubic-bezier(.2,.8,.2,1); box-shadow: 0 -10px 40px rgba(29,26,23,.18); }
+  .sheet:not(.open) { visibility: hidden; transition: transform .28s cubic-bezier(.2,.8,.2,1), visibility 0s .28s; }
+  .sheet.open { transform: translateY(0); }
+  .grab { width: 40px; height: 5px; border-radius: 3px; background: var(--line); margin: 0 auto 14px; }
+  .sh-head { display: flex; align-items: flex-start; gap: 12px; }
+  .sh-head .serif { font-size: 1.6rem; line-height: 1.1; letter-spacing: -.015em; flex: 1; word-break: break-word; }
+  .x { width: 36px; height: 36px; border-radius: 50%; background: var(--line-2); display: grid; place-items: center; flex: none; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; font-size: .76rem; font-weight: 700; padding: 5px 10px; border-radius: 999px; margin-top: 8px; }
+  .meta { color: var(--muted); font-size: .82rem; margin-top: 8px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px; }
+  .box { background: var(--paper); border-radius: 14px; padding: 11px 13px; }
+  .box .l { font-size: .64rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  .box .v { font-size: 1rem; font-weight: 700; margin-top: 3px; }
+  .box .v small { font-weight: 500; color: var(--muted); font-size: .8rem; }
+  .actions { display: flex; gap: 8px; margin-top: 12px; }
+  .btn { flex: 1; height: 48px; border-radius: 14px; font-weight: 700; font-size: .9rem; display: flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; }
+  .btn.dark { background: var(--ink); color: #fff; }
+  .btn.soft { background: var(--line-2); color: var(--ink); }
+  .btn.green { background: #25A244; color: #fff; }
+  .btn:disabled { opacity: .5; }
+  .field { margin-top: 14px; }
+  .field label { display: block; font-size: .64rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
+  .field input, .field textarea { width: 100%; border: 1.5px solid var(--line); border-radius: 12px; padding: 11px 12px; background: #fff; font-size: 1rem; outline: none; }
+  .field input:focus, .field textarea:focus { border-color: var(--ink); }
+  .field textarea { min-height: 76px; resize: vertical; }
+  .toggle { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 14px; padding: 12px 14px; border-radius: 14px; background: var(--paper); }
+  .toggle b { font-size: .95rem; }
+  .toggle span { display: block; font-size: .78rem; color: var(--muted); }
+  .sw { width: 50px; height: 30px; border-radius: 999px; background: var(--line); position: relative; transition: background .15s; flex: none; }
+  .sw::after { content: ''; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.2); transition: transform .18s; }
+  .sw.on { background: var(--ok); }
+  .sw.on::after { transform: translateX(20px); }
+  .saved { text-align: center; font-size: .8rem; color: var(--ok); min-height: 20px; margin-top: 8px; }
+
+  /* Preventivo */
+  .seg { display: grid; gap: 8px; margin-top: 14px; }
+  .seg button { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 14px; border: 1.5px solid var(--line); text-align: left; }
+  .seg button i { width: 14px; height: 14px; border-radius: 5px; flex: none; }
+  .seg button b { flex: 1; font-size: .95rem; }
+  .seg button small { color: var(--muted); font-size: .78rem; }
+  .seg button.sel { border-color: var(--ink); background: var(--paper); box-shadow: inset 0 0 0 1px var(--ink); }
+  .dates { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .q-result { margin-top: 16px; }
+  .banner { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: 14px; font-size: .9rem; font-weight: 600; }
+  .banner.ok { background: #E3F1E6; color: #1F5E33; }
+  .banner.bad { background: #FBE4E1; color: #8E1C12; }
+  .banner.warn { background: #FBF0D9; color: #7A5212; }
+  .banner small { display: block; font-weight: 500; margin-top: 2px; }
+  .prices { display: grid; gap: 10px; margin-top: 12px; }
+  .price { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px; border-radius: 16px; background: var(--paper); }
+  .price.main { background: var(--ink); color: #fff; }
+  .price .k { font-size: .9rem; font-weight: 600; }
+  .price .k small { display: block; font-size: .74rem; font-weight: 500; opacity: .65; }
+  .price .p { font-family: 'DM Serif Display', serif; font-size: 1.7rem; letter-spacing: -.01em; }
+  .breakdown { margin-top: 10px; font-size: .8rem; color: var(--muted); line-height: 1.5; }
+  details.nights { margin-top: 8px; font-size: .82rem; }
+  details.nights summary { cursor: pointer; color: var(--ink-2); font-weight: 600; }
+  .nlist { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; margin-top: 8px; color: var(--ink-2); }
+  .menu-list { display: grid; gap: 8px; margin-top: 16px; }
+  .menu-list .btn { justify-content: flex-start; padding: 0 16px; }
+  .spinner { width: 18px; height: 18px; border-radius: 50%; border: 2.5px solid currentColor; border-right-color: transparent; animation: spin .7s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .toast { position: fixed; left: 50%; bottom: calc(96px + env(safe-area-inset-bottom)); transform: translateX(-50%) translateY(20px); background: var(--ink); color: #fff; padding: 10px 16px; border-radius: 12px; font-size: .88rem; font-weight: 600; opacity: 0; transition: all .2s; z-index: 60; pointer-events: none; }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  @media (min-width: 640px) {
+    .cal { margin: 16px 16px 0; }
+    .day { --wh: 92px; }
+    .bar { font-size: .74rem; }
+  }
+</style>
+</head>
+<body>
+
+<!-- PIN -->
+<section id="pin" hidden>
+  <div class="pin-box">
+    <div class="mark">
+      <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#F6F1E9" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/><path d="M9.5 20v-5.5h5V20"/></svg>
+    </div>
+    <h1 class="serif">Calendario<br>Brigadoi</h1>
+    <p>Inserisci il tuo PIN</p>
+    <div class="dots" id="dots"></div>
+    <div class="pad" id="pad"></div>
+    <div class="pin-msg" id="pinMsg"></div>
+  </div>
+</section>
+
+<!-- APP -->
+<section id="app" hidden>
+  <header class="top">
+    <div class="top-row">
+      <div class="title">
+        <h1 class="serif" id="appTitle">Calendario</h1>
+        <p id="appSub"></p>
+      </div>
+      <button class="avatar" id="btnMenu"><span class="s" id="syncDot"></span><span id="roleLabel"></span></button>
+    </div>
+    <div class="month-row">
+      <button class="nav" id="prev" aria-label="Mese precedente"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="m15 18-6-6 6-6"/></svg></button>
+      <div class="serif" id="monthLabel"></div>
+      <button class="today-btn" id="todayBtn">Oggi</button>
+      <button class="nav" id="next" aria-label="Mese successivo"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="m9 18 6-6-6-6"/></svg></button>
+    </div>
+    <div class="chips" id="chips"></div>
+  </header>
+
+  <div class="cal">
+    <div class="dow"><div>Lun</div><div>Mar</div><div>Mer</div><div>Gio</div><div>Ven</div><div>Sab</div><div>Dom</div></div>
+    <div id="weeks"></div>
+  </div>
+
+  <div class="section">
+    <h2 class="serif">Prossimi movimenti</h2>
+    <div class="agenda" id="agenda"></div>
+  </div>
+
+  <div class="status" id="status"><i></i><span>Caricamento…</span></div>
+
+  <button class="fab" id="fab" hidden>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+    Preventivo
+  </button>
+</section>
+
+<div class="scrim" id="scrim"></div>
+<div class="sheet" id="sheet"><div class="grab"></div><div id="sheetBody"></div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+// ─── STATO ─────────────────────────────────────────────────────
+const COLORS = {
+  mattia: { c: 'var(--mattia)', s: 'var(--mattia-soft)' },
+  marika: { c: 'var(--marika)', s: 'var(--marika-soft)' },
+  tone:   { c: 'var(--tone)',   s: 'var(--tone-soft)' },
+};
+const MONTHS = ['gennaio','febbraio','marzo','aprile','maggio','giugno','luglio','agosto','settembre','ottobre','novembre','dicembre'];
+const DOW = ['dom','lun','mar','mer','gio','ven','sab'];
+const PIN_LEN = 6;
+
+let me = null;
+let bookings = [];
+let syncInfo = null;
+let active = new Set();
+const now = new Date();
+let viewY = now.getFullYear(), viewM = now.getMonth();
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const pd = (s) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const addD = (s, n) => { const d = pd(s); d.setDate(d.getDate() + n); return ymd(d); };
+const todayS = ymd(now);
+const fmtShort = (s) => { const d = pd(s); return `${d.getDate()} ${MONTHS[d.getMonth()].slice(0, 3)}`; };
+const fmtLong = (s) => { const d = pd(s); return `${DOW[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}`; };
+const eur = (n) => n == null ? '–' : new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(n);
+const roomOf = (k) => me.rooms.find((r) => r.key === k) || { name: k, short: '' };
+
+async function api(path, opts = {}) {
+  const res = await fetch(path, { credentials: 'same-origin', headers: { 'content-type': 'application/json' }, ...opts });
+  const data = await res.json().catch(() => ({}));
+  if (res.status === 401 && path !== '/api/login') { showPin(); throw new Error('auth'); }
+  if (!res.ok) throw new Error(data.error || `Errore ${res.status}`);
+  return data;
+}
+
+function toast(msg) {
+  const t = $('toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('show'), 2200);
+}
+
+// ─── PIN ───────────────────────────────────────────────────────
+let pinValue = '';
+function showPin() {
+  $('app').hidden = true; $('pin').hidden = false; pinValue = ''; drawDots();
+}
+function drawDots(state) {
+  $('dots').className = 'dots' + (state === 'bad' ? ' shake' : '');
+  $('dots').innerHTML = Array.from({ length: PIN_LEN }, (_, i) => `<span class="dot ${i < pinValue.length ? 'on' : ''}"></span>`).join('');
+}
+$('pad').innerHTML = ['1','2','3','4','5','6','7','8','9','','0','⌫']
+  .map((k) => k === '' ? '<span></span>' : `<button class="key ${k === '⌫' ? 'ghost' : ''}" data-k="${k}">${k === '⌫' ? 'Cancella' : k}</button>`).join('');
+$('pad').addEventListener('click', async (e) => {
+  const k = e.target.closest('[data-k]')?.dataset.k; if (!k) return;
+  $('pinMsg').textContent = '';
+  if (k === '⌫') pinValue = pinValue.slice(0, -1);
+  else if (pinValue.length < PIN_LEN) pinValue += k;
+  drawDots();
+  if (pinValue.length === PIN_LEN) {
+    try {
+      me = await api('/api/login', { method: 'POST', body: JSON.stringify({ pin: pinValue }) });
+      start();
+    } catch (err) {
+      pinValue = ''; drawDots('bad'); $('pinMsg').textContent = err.message;
+      setTimeout(() => drawDots(), 450);
+    }
+  }
+});
+document.addEventListener('keydown', (e) => {
+  if ($('pin').hidden) return;
+  if (/^\d$/.test(e.key)) $('pad').querySelector(`[data-k="${e.key}"]`)?.click();
+  if (e.key === 'Backspace') $('pad').querySelector('[data-k="⌫"]')?.click();
+});
+
+// ─── AVVIO ─────────────────────────────────────────────────────
+async function start() {
+  $('pin').hidden = true; $('app').hidden = false;
+  active = new Set(me.rooms.map((r) => r.key));
+  $('roleLabel').textContent = me.label;
+  const onlySard = me.rooms.every((r) => r.place === 'Sardegna');
+  $('appTitle').textContent = onlySard ? 'Calendario Sardegna' : 'Calendario Brigadoi';
+  $('appSub').textContent = me.rooms.map((r) => r.name).join(' · ');
+  $('fab').hidden = !me.quote;
+  renderChips();
+  render();
+  await load();
+}
+
+async function load() {
+  try {
+    const d = await api('/api/bookings');
+    bookings = d.bookings; syncInfo = d.sync;
+    render(); renderAgenda(); renderStatus();
+  } catch (e) { if (e.message !== 'auth') toast(e.message); }
+}
+
+function renderChips() {
+  $('chips').innerHTML = me.rooms.map((r) => `
+    <button class="chip ${active.has(r.key) ? '' : 'off'}" data-room="${r.key}">
+      <i style="background:${COLORS[r.key].c}"></i>${esc(r.name)} ${r.short ? `<small>${esc(r.short)}</small>` : ''}
+    </button>`).join('');
+}
+$('chips').addEventListener('click', (e) => {
+  const k = e.target.closest('[data-room]')?.dataset.room; if (!k) return;
+  if (active.has(k)) { if (active.size > 1) active.delete(k); } else active.add(k);
+  renderChips(); render(); renderAgenda();
+});
+
+// ─── CALENDARIO ────────────────────────────────────────────────
+function render() {
+  $('monthLabel').textContent = `${MONTHS[viewM]} ${viewY}`;
+  const first = new Date(viewY, viewM, 1);
+  const start = new Date(first); start.setDate(1 - ((first.getDay() + 6) % 7));
+  const last = new Date(viewY, viewM + 1, 0);
+  const lanes = me.rooms.filter((r) => active.has(r.key)).map((r) => r.key);
+  const laneH = 25;
+  const wh = 36 + Math.max(1, lanes.length) * laneH + 6;
+  let html = '';
+  for (let w = 0, cur = new Date(start); cur <= last || w === 0; w++) {
+    const days = [];
+    for (let i = 0; i < 7; i++) { days.push(ymd(cur)); cur.setDate(cur.getDate() + 1); }
+    const wStart = days[0], wEnd = days[6];
+    html += `<div class="week" style="--wh:${wh}px">`;
+    html += days.map((s, i) => {
+      const d = pd(s);
+      const cls = ['day', d.getMonth() !== viewM && 'out', i >= 5 && 'we', s === todayS && 'today', s < todayS && 'past', me.quote && s >= todayS && 'clickable'].filter(Boolean).join(' ');
+      return `<div class="${cls}" data-day="${s}"><span class="n">${d.getDate()}</span></div>`;
+    }).join('');
+    html += '<div class="bars">';
+    for (const b of bookings) {
+      const lane = lanes.indexOf(b.room);
+      if (lane < 0 || b.departure < wStart || b.arrival > wEnd) continue;
+      const sIn = b.arrival >= wStart, eIn = b.departure <= wEnd;
+      const sCol = sIn ? days.indexOf(b.arrival) + 0.5 : 0;
+      const eCol = eIn ? days.indexOf(b.departure) + 0.5 : 7;
+      if (eCol - sCol <= 0) continue;
+      const left = (sCol / 7) * 100, width = ((eCol - sCol) / 7) * 100;
+      const name = (b.guest || 'Ospite').split(' ')[0];
+      const label = width > 18 ? `${esc(name)}${b.guests ? `<span class="g">· ${b.guests}</span>` : ''}` : esc(name);
+      html += `<div class="bar ${sIn ? '' : 'cont-l'} ${eIn ? '' : 'cont-r'}" data-id="${esc(b.id)}"
+        style="left:calc(${left}% + 1px);width:calc(${width}% - 2px);top:${lane * laneH}px;background:${COLORS[b.room].c}">${label}</div>`;
+    }
+    html += '</div></div>';
+    if (cur > last && w >= 3) break;
+  }
+  $('weeks').innerHTML = html;
+}
+$('weeks').addEventListener('click', (e) => {
+  const bar = e.target.closest('.bar');
+  if (bar) return openBooking(bar.dataset.id);
+  const day = e.target.closest('.day.clickable');
+  if (day && me.quote) openQuote({ from: day.dataset.day, to: addD(day.dataset.day, 7) });
+});
+$('prev').onclick = () => { viewM--; if (viewM < 0) { viewM = 11; viewY--; } render(); };
+$('next').onclick = () => { viewM++; if (viewM > 11) { viewM = 0; viewY++; } render(); };
+$('todayBtn').onclick = () => { viewY = now.getFullYear(); viewM = now.getMonth(); render(); };
+let touchX = null;
+$('weeks').addEventListener('touchstart', (e) => { touchX = e.touches[0].clientX; }, { passive: true });
+$('weeks').addEventListener('touchend', (e) => {
+  if (touchX == null) return; const dx = e.changedTouches[0].clientX - touchX; touchX = null;
+  if (Math.abs(dx) > 60) (dx < 0 ? $('next') : $('prev')).click();
+});
+
+// ─── AGENDA ────────────────────────────────────────────────────
+function renderAgenda() {
+  const until = addD(todayS, 21);
+  const events = [];
+  for (const b of bookings) {
+    if (!active.has(b.room)) continue;
+    if (b.arrival >= todayS && b.arrival <= until) events.push({ d: b.arrival, t: 'in', b });
+    if (b.departure >= todayS && b.departure <= until) events.push({ d: b.departure, t: 'out', b });
+  }
+  events.sort((a, b) => a.d.localeCompare(b.d) || (a.t === 'out' ? -1 : 1));
+  if (!events.length) { $('agenda').innerHTML = '<div class="empty">Nessun arrivo o partenza nelle prossime 3 settimane.</div>'; return; }
+  const byDay = {};
+  for (const e of events) (byDay[e.d] ||= []).push(e);
+  $('agenda').innerHTML = Object.entries(byDay).map(([d, list]) => `
+    <div class="ag-day">
+      <div class="d">${d === todayS ? 'Oggi · ' : d === addD(todayS, 1) ? 'Domani · ' : ''}${fmtLong(d)}</div>
+      ${list.map(({ t, b }) => `
+        <div class="ag-item" data-id="${esc(b.id)}">
+          <span class="ag-tag ${t}">${t === 'in' ? 'Arrivo' : 'Partenza'}</span>
+          <div class="ag-main"><b>${esc(b.guest || 'Ospite')}</b>
+            <span><i style="display:inline-block;width:8px;height:8px;border-radius:3px;background:${COLORS[b.room].c};margin-right:5px"></i>${esc(roomOf(b.room).name)}${b.guests ? ` · ${b.guests} ospiti` : ''} · ${b.nights} notti</span></div>
+          ${t === 'in' ? `<span class="ag-flag ${b.lenzuola ? '' : 'no'}">${b.lenzuola ? 'Lenzuola ✓' : 'Lenzuola ?'}</span>` : ''}
+        </div>`).join('')}
+    </div>`).join('');
+}
+$('agenda').addEventListener('click', (e) => { const it = e.target.closest('[data-id]'); if (it) openBooking(it.dataset.id); });
+
+function renderStatus() {
+  const el = $('status'), dot = el.querySelector('i'), txt = el.querySelector('span');
+  let color = 'var(--muted)', msg = 'Mai sincronizzato con Kross';
+  if (syncInfo && syncInfo.ok) {
+    const d = new Date(syncInfo.ok);
+    const mins = (Date.now() - d) / 60000;
+    color = mins < 240 ? 'var(--ok)' : mins < 720 ? 'var(--warn)' : 'var(--bad)';
+    const when = d.toDateString() === new Date().toDateString() ? 'oggi' : d.toLocaleDateString('it-IT', { day: 'numeric', month: 'long' });
+    msg = `Aggiornato da Kross ${when} alle ${d.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })}`;
+  }
+  if (syncInfo && syncInfo.error && me.admin) msg += ` · ultimo errore: ${syncInfo.error}`;
+  dot.style.background = color; $('syncDot').style.background = color; txt.textContent = msg;
+}
+
+// ─── SHEET ─────────────────────────────────────────────────────
+function openSheet(html) { $('sheetBody').innerHTML = html; $('scrim').classList.add('open'); $('sheet').classList.add('open'); $('sheet').scrollTop = 0; }
+function closeSheet() { $('scrim').classList.remove('open'); $('sheet').classList.remove('open'); }
+$('scrim').onclick = closeSheet;
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeSheet(); });
+const closeBtn = '<button class="x" data-close aria-label="Chiudi"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>';
+$('sheet').addEventListener('click', (e) => { if (e.target.closest('[data-close]')) closeSheet(); });
+
+// Dettaglio prenotazione
+function openBooking(id) {
+  const b = bookings.find((x) => x.id === id); if (!b) return;
+  const r = roomOf(b.room);
+  const tel = (b.phone || '').replace(/[^\d+]/g, '');
+  const wa = tel.replace(/^\+/, '').replace(/^00/, '');
+  openSheet(`
+    <div class="sh-head"><div class="serif">${esc(b.guest || 'Ospite')}</div>${closeBtn}</div>
+    <span class="pill" style="background:${COLORS[b.room].s};color:${COLORS[b.room].c}"><i style="width:8px;height:8px;border-radius:3px;background:${COLORS[b.room].c}"></i>${esc(r.name)}${r.short ? ' ' + esc(r.short) : ''}</span>
+    <div class="meta">${esc(b.channel || '')}${b.code ? ` · n. ${esc(b.code)}` : ''}${b.status ? ` · ${esc(b.status)}` : ''}</div>
+    <div class="grid2">
+      <div class="box"><div class="l">Arrivo</div><div class="v">${fmtShort(b.arrival)} <small>${DOW[pd(b.arrival).getDay()]}</small></div></div>
+      <div class="box"><div class="l">Partenza</div><div class="v">${fmtShort(b.departure)} <small>${DOW[pd(b.departure).getDay()]}</small></div></div>
+      <div class="box"><div class="l">Notti</div><div class="v">${b.nights ?? '–'}</div></div>
+      <div class="box"><div class="l">Ospiti</div><div class="v">${b.guests ?? '–'}</div></div>
+      <div class="box" style="grid-column:1/-1"><div class="l">Telefono</div><div class="v">${esc(b.phone || '–')}</div></div>
+      ${me.money ? `<div class="box"><div class="l">Totale Kross</div><div class="v">${eur(b.total)}</div></div>
+      <div class="box"><div class="l">Email</div><div class="v" style="font-size:.8rem;word-break:break-all">${esc(b.email || '–')}</div></div>` : ''}
+    </div>
+    ${tel ? `<div class="actions">
+      <a class="btn dark" href="tel:${esc(tel)}">Chiama</a>
+      ${wa.length > 6 ? `<a class="btn green" href="https://wa.me/${esc(wa)}" target="_blank" rel="noopener">WhatsApp</a>` : ''}
+    </div>` : ''}
+    ${b.kross_note ? `<div class="meta" style="margin-top:12px">Nota Kross: ${esc(b.kross_note)}</div>` : ''}
+    <div class="toggle"><div><b>Lenzuola pronte</b><span>Segna quando il cambio è fatto</span></div><button class="sw ${b.lenzuola ? 'on' : ''}" id="swLen" aria-label="Lenzuola"></button></div>
+    <div class="field"><label>Note per le pulizie</label><textarea id="exNotes" placeholder="Es. culla, arrivo tardi, chiavi…">${esc(b.notes)}</textarea></div>
+    <div class="actions"><button class="btn dark" id="exSave">Salva</button></div>
+    <div class="saved" id="exMsg"></div>`);
+  $('swLen').onclick = (e) => e.currentTarget.classList.toggle('on');
+  $('exSave').onclick = async () => {
+    const btn = $('exSave'); btn.disabled = true;
+    try {
+      const lenzuola = $('swLen').classList.contains('on'), notes = $('exNotes').value;
+      await api('/api/extras', { method: 'POST', body: JSON.stringify({ id: b.id, lenzuola, notes }) });
+      Object.assign(b, { lenzuola, notes }); renderAgenda(); $('exMsg').textContent = 'Salvato ✓';
+      setTimeout(closeSheet, 600);
+    } catch (e) { $('exMsg').textContent = e.message; } finally { btn.disabled = false; }
+  };
+}
+
+// Preventivo
+let q = { room: null, from: null, to: null };
+function openQuote(pre = {}) {
+  q = { room: q.room || me.rooms[0].key, from: pre.from || q.from || addD(todayS, 1), to: pre.to || q.to || addD(todayS, 8) };
+  if (q.to <= q.from) q.to = addD(q.from, 1);
+  openSheet(`
+    <div class="sh-head"><div class="serif">Preventivo</div>${closeBtn}</div>
+    <div class="meta">Scegli appartamento e date: ti dico se è libero e quanto chiedere.</div>
+    <div class="seg" id="qRooms">${me.rooms.map((r) => `
+      <button data-room="${r.key}" class="${q.room === r.key ? 'sel' : ''}"><i style="background:${COLORS[r.key].c}"></i><b>${esc(r.name)}</b><small>${r.short ? esc(r.short) + ' · ' : ''}${esc(r.place)}</small></button>`).join('')}
+    </div>
+    <div class="dates">
+      <div class="field"><label>Arrivo</label><input type="date" id="qFrom" value="${q.from}" min="${todayS}"></div>
+      <div class="field"><label>Partenza</label><input type="date" id="qTo" value="${q.to}" min="${addD(q.from, 1)}"></div>
+    </div>
+    <div class="q-result" id="qRes"></div>`);
+  $('qRooms').onclick = (e) => { const k = e.target.closest('[data-room]')?.dataset.room; if (!k) return; q.room = k; $('qRooms').querySelectorAll('button').forEach((b) => b.classList.toggle('sel', b.dataset.room === k)); calcQuote(); };
+  $('qFrom').onchange = (e) => { q.from = e.target.value; if (q.to <= q.from) { q.to = addD(q.from, 7); $('qTo').value = q.to; } $('qTo').min = addD(q.from, 1); calcQuote(); };
+  $('qTo').onchange = (e) => { q.to = e.target.value; calcQuote(); };
+  calcQuote();
+}
+async function calcQuote() {
+  const box = $('qRes');
+  if (!q.from || !q.to || q.to <= q.from) { box.innerHTML = '<div class="banner warn">Controlla le date.</div>'; return; }
+  box.innerHTML = '<div class="banner" style="background:var(--paper)"><span class="spinner"></span> Calcolo…</div>';
+  try {
+    const r = await api(`/api/quote?room=${q.room}&from=${q.from}&to=${q.to}`);
+    const room = roomOf(r.room);
+    let banner;
+    if (r.conflicts.length) banner = `<div class="banner bad"><div>Occupato<small>${r.conflicts.map((c) => `${esc(c.guest || 'Ospite')}: ${fmtShort(c.arrival)} → ${fmtShort(c.departure)}`).join('<br>')}</small></div></div>`;
+    else if (r.closed.length) banner = `<div class="banner bad"><div>Non vendibile in alcune notti<small>Chiuso o bloccato su Kross: ${r.closed.map(fmtShort).join(', ')}</small></div></div>`;
+    else banner = `<div class="banner ok"><div>Libero ✓<small>${room.name} · ${fmtLong(r.from)} → ${fmtLong(r.to)} · ${r.nights} notti</small></div></div>`;
+    if (!r.minStayOk) banner += `<div class="banner warn" style="margin-top:8px"><div>Soggiorno minimo ${r.minStay} notti<small>Su Kross per l'arrivo del ${fmtShort(r.from)} il minimo è ${r.minStay} notti.</small></div></div>`;
+    if (!r.prices) {
+      box.innerHTML = banner + `<div class="banner warn" style="margin-top:8px"><div>Prezzi non disponibili<small>Kross non ha un prezzo per: ${r.missing.slice(0, 6).map(fmtShort).join(', ')}${r.missing.length > 6 ? '…' : ''}</small></div></div>`;
+      return;
+    }
+    const p = r.prices;
+    const pct = (x) => `+${Math.round(x * 100)}%`;
+    box.innerHTML = banner + `
+      <div class="prices">
+        <div class="price main"><div class="k">Prenotazione diretta<small>da proporre al telefono</small></div><div class="p">${eur(p.direct)}</div></div>
+        <div class="price"><div class="k">Booking.com<small>${pct(p.markups.booking)} sulle notti</small></div><div class="p">${eur(p.booking)}</div></div>
+        <div class="price"><div class="k">Airbnb<small>${pct(p.markups.airbnb)} sulle notti</small></div><div class="p">${eur(p.airbnb)}</div></div>
+      </div>
+      <div class="breakdown">${r.nights} notti ${eur(p.base)} + pulizie ${eur(p.cleaning)}. ${esc(r.note)}.</div>
+      <details class="nights"><summary>Prezzo notte per notte</summary>
+        <div class="nlist">${r.perNight.map((n) => `<span>${fmtLong(n.date)}</span><span>${eur(n.price)}</span>`).join('')}</div>
+      </details>
+      <div class="actions"><button class="btn soft" id="qCopy">Copia testo per l'ospite</button></div>`;
+    $('qCopy').onclick = async () => {
+      const t = `${room.name}, dal ${fmtLong(r.from)} al ${fmtLong(r.to)} (${r.nights} notti): ${eur(p.direct)} pulizie incluse, tassa di soggiorno esclusa.`;
+      try { await navigator.clipboard.writeText(t); toast('Testo copiato'); } catch { toast(t); }
+    };
+  } catch (e) { if (e.message !== 'auth') box.innerHTML = `<div class="banner bad">${esc(e.message)}</div>`; }
+}
+$('fab').onclick = () => openQuote();
+
+// Menu profilo
+$('btnMenu').onclick = () => {
+  openSheet(`
+    <div class="sh-head"><div class="serif">Ciao ${esc(me.label)}</div>${closeBtn}</div>
+    <div class="meta">${esc($('status').querySelector('span').textContent)}. Si aggiorna da solo ogni 3 ore.</div>
+    <div class="menu-list">
+      ${me.admin ? '<button class="btn soft" id="mImport">Importa lenzuola e note dal vecchio calendario</button>' : ''}
+      <button class="btn soft" id="mReload">Ricarica calendario</button>
+      <button class="btn soft" id="mOut" style="color:var(--bad)">Esci</button>
+    </div>
+    <div class="saved" id="mMsg"></div>`);
+  $('mReload').onclick = async () => { await load(); closeSheet(); toast('Calendario aggiornato'); };
+  $('mOut').onclick = async () => { await api('/api/logout', { method: 'POST' }).catch(() => {}); closeSheet(); showPin(); };
+  if (me.admin) $('mImport').onclick = async (e) => {
+    const btn = e.currentTarget; btn.disabled = true;
+    try {
+      const r = await api('/api/admin/import-extras', { method: 'POST' });
+      $('mMsg').style.color = 'var(--ok)';
+      $('mMsg').textContent = `Importati ${r.imported} su ${r.total} (non abbinati: ${r.skipped.length})`;
+      await load();
+    } catch (err) { $('mMsg').style.color = 'var(--bad)'; $('mMsg').textContent = err.message; }
+    btn.disabled = false;
+  };
+};
+
+// ─── BOOT ──────────────────────────────────────────────────────
+(async () => {
+  try { me = await api('/api/me'); start(); } catch (e) { if (e.message !== 'auth') showPin(); }
+})();
+if ('serviceWorker' in navigator) navigator.serviceWorker.getRegistrations().then((rs) => rs.forEach((r) => r.unregister()));
+document.addEventListener('visibilitychange', () => { if (!document.hidden && me) load(); });
+</script>
+</body>
+</html>

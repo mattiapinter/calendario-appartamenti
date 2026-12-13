@@ -1,0 +1,72 @@
+# Calendario Appartamenti Brigadoi (Cloudflare)
+
+Calendario protetto da PIN per Casa Mattia (Bilo), Casa Marika (Trilo) e Casa Tone.
+Ogni 3 ore GitHub Actions (`sync-runner.mjs`) entra in Krossbooking con l'utente `sync`
+(senza 2FA, sola lettura), scarica prenotazioni, prezzi e disponibilità e li manda al Worker Cloudflare,
+che li salva in un database D1. La lettura non gira su Cloudflare perché Kross blocca le richieste
+che partono dai Worker (HTTP 403).
+Sostituisce il flusso n8n + `prenotazioni.json` su GitHub.
+
+## Cosa c'è dentro
+
+| File | Cosa fa |
+|---|---|
+| `src/worker.js` | API del calendario, PIN e profili, client Kross, ricezione dati (`/api/ingest`) |
+| `sync-runner.mjs` | Legge Kross e manda i dati al Worker (lo lancia GitHub Actions) |
+| `.github/workflows/sync-kross.yml` | Timer ogni 3 ore su GitHub Actions |
+| `public/index.html` | Il calendario (PWA, si aggiunge alla schermata Home) |
+| `schema.sql` | Tabelle del database D1 |
+| `wrangler.toml` | Configurazione Cloudflare, regole del preventivo |
+
+## Profili
+
+| PIN | Vede | Preventivo | Importi ed email |
+|---|---|---|---|
+| Mattia | tutti e tre | sì | sì, più import dal vecchio calendario |
+| Genitori | tutti e tre | sì | si |
+| Sardegna | solo Casa Mattia e Casa Marika | no | no |
+
+Tutti possono segnare "Lenzuola pronte" e scrivere le note per le pulizie.
+
+## Preventivo
+
+Prezzo base = somma dei prezzi notte della tariffa Standard su Kross.
+- Diretta = base + 50 EUR pulizie
+- Booking = base +20% + 50 EUR pulizie
+- Airbnb = base +15% + 50 EUR pulizie
+- Tassa di soggiorno sempre esclusa
+
+Le percentuali e le pulizie si cambiano in `wrangler.toml` (sezione `[vars]`), poi `npx wrangler deploy`.
+Il preventivo controlla anche prenotazioni sovrapposte, blocchi e soggiorno minimo impostati su Kross.
+
+## Messa online
+
+Calendario: https://calendario-appartamenti.noisy-fire-baa0.workers.dev
+
+Cloudflare (PowerShell, in questa cartella):
+
+```powershell
+npx wrangler deploy
+npx wrangler secret put PIN_MATTIA       # 6 cifre
+npx wrangler secret put PIN_GENITORI     # 6 cifre, diverso
+npx wrangler secret put PIN_SARDEGNA     # 6 cifre, diverso
+[guid]::NewGuid().ToString() + [guid]::NewGuid().ToString() | npx wrangler secret put SESSION_SECRET
+npx wrangler secret put INGEST_TOKEN     # stessa chiave messa su GitHub
+```
+
+GitHub (repo privato con dentro la cartella `app/` e il workflow), Settings > Secrets and variables > Actions:
+- `KROSS_USER` = `sync`
+- `KROSS_PASS` = password dell'utente sync (almeno una maiuscola, Kross la pretende)
+- `CAL_URL` = indirizzo del calendario qui sopra
+- `INGEST_TOKEN` = stessa chiave messa su Cloudflare
+
+Primo giro a mano: GitHub > Actions > "Sync Kross -> calendario" > Run workflow. Deve finire in verde con "OK: N prenotazioni".
+Poi dal calendario (PIN Mattia) menu > **Importa lenzuola e note dal vecchio calendario**, e si può spegnere n8n.
+
+## Se qualcosa non va
+
+- Pallino rosso o arancione in alto: l'ultimo aggiornamento da Kross è vecchio. Dal profilo Mattia il messaggio d'errore è scritto in fondo alla pagina.
+- Il workflow su GitHub è rosso: apri il giro fallito per leggere l'errore (nei log ci sono solo numeri, mai dati ospiti).
+- "Kross chiede il codice 2FA": all'utente `sync` è stato dato un privilegio di amministrazione. Toglilo in Kross (Configurazione > Gestione login di accesso).
+- Log del Worker in tempo reale: `npx wrangler tail`.
+- L'API usata è quella interna del pannello Kross (v6), non documentata: se Kross cambia qualcosa il sync può rompersi. Alternativa stabile: chiedere una API key ufficiale da Configurazione > Api.
