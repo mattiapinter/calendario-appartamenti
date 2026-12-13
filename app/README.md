@@ -22,11 +22,11 @@ Sostituisce il flusso n8n + `prenotazioni.json` su GitHub.
 
 | PIN | Vede | Preventivo | Importi ed email |
 |---|---|---|---|
-| Mattia | tutti e tre | sì | sì, più import dal vecchio calendario |
+| Mattia | tutti e tre | sì | sì |
 | Genitori | tutti e tre | sì | si |
 | Sardegna | solo Casa Mattia e Casa Marika | no | no |
 
-Tutti possono segnare "Lenzuola pronte" e scrivere le note per le pulizie.
+Lenzuola (Non indicato / Lenzuola da mettere / Le porta il cliente) e telefono li cambiano solo Mattia e Genitori. Le note per le pulizie le scrivono tutti. Il telefono cambiato a mano vale solo nel calendario: svuotando il campo torna quello di Kross.
 
 ## Preventivo
 
@@ -61,7 +61,7 @@ GitHub (repo privato con dentro la cartella `app/` e il workflow), Settings > Se
 - `INGEST_TOKEN` = stessa chiave messa su Cloudflare
 
 Primo giro a mano: GitHub > Actions > "Sync Kross -> calendario" > Run workflow. Deve finire in verde con "OK: N prenotazioni".
-Poi dal calendario (PIN Mattia) menu > **Importa lenzuola e note dal vecchio calendario**, e si può spegnere n8n.
+Poi si può spegnere n8n.
 
 ## Se qualcosa non va
 

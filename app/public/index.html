@@ -120,6 +120,10 @@
   .ag-main span { font-size: .78rem; color: var(--muted); }
   .ag-flag { font-size: .72rem; font-weight: 700; color: var(--ok); }
   .ag-flag.no { color: var(--warn); }
+  .ag-flag.put { color: #9A4A1C; }
+  .lenseg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .lenseg button { padding: 10px 6px; border-radius: 12px; border: 1.5px solid var(--line); font-size: .8rem; font-weight: 600; line-height: 1.2; }
+  .lenseg button.sel { border-color: var(--ink); background: var(--ink); color: #fff; }
   .empty { color: var(--muted); font-size: .9rem; padding: 14px; text-align: center; background: var(--card); border-radius: var(--r); }
 
   .status { margin: 22px 16px 0; display: flex; align-items: center; gap: 8px; font-size: .78rem; color: var(--muted); }
@@ -270,6 +274,11 @@ const COLORS = {
 const MONTHS = ['gennaio','febbraio','marzo','aprile','maggio','giugno','luglio','agosto','settembre','ottobre','novembre','dicembre'];
 const DOW = ['dom','lun','mar','mer','gio','ven','sab'];
 const PIN_LEN = 6;
+const LEN = {
+  0: { label: 'Non indicato', short: 'Lenzuola ?', cls: 'no' },
+  1: { label: 'Lenzuola da mettere', short: 'Lenzuola da mettere', cls: 'put' },
+  2: { label: 'Le porta il cliente', short: 'Lenzuola del cliente', cls: '' },
+};
 
 let me = null;
 let bookings = [];
@@ -445,7 +454,7 @@ function renderAgenda() {
           <span class="ag-tag ${t}">${t === 'in' ? 'Arrivo' : 'Partenza'}</span>
           <div class="ag-main"><b>${esc(b.guest || 'Ospite')}</b>
             <span><i style="display:inline-block;width:8px;height:8px;border-radius:3px;background:${COLORS[b.room].c};margin-right:5px"></i>${esc(roomOf(b.room).name)}${b.guests ? ` · ${b.guests} ospiti` : ''} · ${b.nights} notti</span></div>
-          ${t === 'in' ? `<span class="ag-flag ${b.lenzuola ? '' : 'no'}">${b.lenzuola ? 'Lenzuola ✓' : 'Lenzuola ?'}</span>` : ''}
+          ${t === 'in' ? `<span class="ag-flag ${LEN[b.lenzuola].cls}">${LEN[b.lenzuola].short}</span>` : ''}
         </div>`).join('')}
     </div>`).join('');
 }
@@ -488,7 +497,7 @@ function openBooking(id) {
       <div class="box"><div class="l">Partenza</div><div class="v">${fmtShort(b.departure)} <small>${DOW[pd(b.departure).getDay()]}</small></div></div>
       <div class="box"><div class="l">Notti</div><div class="v">${b.nights ?? '–'}</div></div>
       <div class="box"><div class="l">Ospiti</div><div class="v">${b.guests ?? '–'}</div></div>
-      <div class="box" style="grid-column:1/-1"><div class="l">Telefono</div><div class="v">${esc(b.phone || '–')}</div></div>
+      ${me.sheets ? '' : `<div class="box" style="grid-column:1/-1"><div class="l">Telefono</div><div class="v">${esc(b.phone || '–')}</div></div>`}
       ${me.money ? `<div class="box"><div class="l">Totale Kross</div><div class="v">${eur(b.total)}</div></div>
       <div class="box"><div class="l">Email</div><div class="v" style="font-size:.8rem;word-break:break-all">${esc(b.email || '–')}</div></div>` : ''}
     </div>
@@ -497,17 +506,23 @@ function openBooking(id) {
       ${wa.length > 6 ? `<a class="btn green" href="https://wa.me/${esc(wa)}" target="_blank" rel="noopener">WhatsApp</a>` : ''}
     </div>` : ''}
     ${b.kross_note ? `<div class="meta" style="margin-top:12px">Nota Kross: ${esc(b.kross_note)}</div>` : ''}
-    <div class="toggle"><div><b>Lenzuola pronte</b><span>Segna quando il cambio è fatto</span></div><button class="sw ${b.lenzuola ? 'on' : ''}" id="swLen" aria-label="Lenzuola"></button></div>
+    ${me.sheets ? `<div class="field"><label>Telefono</label><input id="exPhone" type="tel" inputmode="tel" value="${esc(b.phone || '')}" placeholder="Es. +39 333 1234567">
+      <div class="meta" style="margin-top:6px">${b.phone_manual ? `Modificato a mano. Su Kross: ${esc(b.phone_kross || 'nessuno')}. Svuota il campo per tornare a quello di Kross.` : 'Preso da Kross. Se lo cambi qui vale solo nel calendario.'}</div></div>` : ''}
+    <div class="field"><label>Lenzuola</label>
+      ${me.sheets ? `<div class="lenseg" id="lenSeg">${[0, 1, 2].map((v) => `<button data-v="${v}" class="${b.lenzuola === v ? 'sel' : ''}">${LEN[v].label}</button>`).join('')}</div>`
+        : `<div class="box"><div class="v">${LEN[b.lenzuola].label}</div></div>`}
+    </div>
     <div class="field"><label>Note per le pulizie</label><textarea id="exNotes" placeholder="Es. culla, arrivo tardi, chiavi…">${esc(b.notes)}</textarea></div>
     <div class="actions"><button class="btn dark" id="exSave">Salva</button></div>
     <div class="saved" id="exMsg"></div>`);
-  $('swLen').onclick = (e) => e.currentTarget.classList.toggle('on');
+  let lenVal = b.lenzuola;
+  if (me.sheets) $('lenSeg').onclick = (e) => { const v = e.target.closest('[data-v]'); if (!v) return; lenVal = Number(v.dataset.v); $('lenSeg').querySelectorAll('button').forEach((x) => x.classList.toggle('sel', x === v)); };
   $('exSave').onclick = async () => {
     const btn = $('exSave'); btn.disabled = true;
     try {
-      const lenzuola = $('swLen').classList.contains('on'), notes = $('exNotes').value;
-      await api('/api/extras', { method: 'POST', body: JSON.stringify({ id: b.id, lenzuola, notes }) });
-      Object.assign(b, { lenzuola, notes }); renderAgenda(); $('exMsg').textContent = 'Salvato ✓';
+      const notes = $('exNotes').value;
+      const r = await api('/api/extras', { method: 'POST', body: JSON.stringify({ id: b.id, notes, ...(me.sheets ? { lenzuola: lenVal, phone: $('exPhone').value } : {}) }) });
+      Object.assign(b, { lenzuola: r.lenzuola, notes: r.notes, phone: r.phone, phone_kross: r.phone_kross, phone_manual: r.phone_manual }); renderAgenda(); $('exMsg').textContent = 'Salvato ✓';
       setTimeout(closeSheet, 600);
     } catch (e) { $('exMsg').textContent = e.message; } finally { btn.disabled = false; }
   };
@@ -577,23 +592,12 @@ $('btnMenu').onclick = () => {
     <div class="sh-head"><div class="serif">Ciao ${esc(me.label)}</div>${closeBtn}</div>
     <div class="meta">${esc($('status').querySelector('span').textContent)}. Si aggiorna da solo ogni 3 ore.</div>
     <div class="menu-list">
-      ${me.admin ? '<button class="btn soft" id="mImport">Importa lenzuola e note dal vecchio calendario</button>' : ''}
       <button class="btn soft" id="mReload">Ricarica calendario</button>
       <button class="btn soft" id="mOut" style="color:var(--bad)">Esci</button>
     </div>
     <div class="saved" id="mMsg"></div>`);
   $('mReload').onclick = async () => { await load(); closeSheet(); toast('Calendario aggiornato'); };
   $('mOut').onclick = async () => { await api('/api/logout', { method: 'POST' }).catch(() => {}); closeSheet(); showPin(); };
-  if (me.admin) $('mImport').onclick = async (e) => {
-    const btn = e.currentTarget; btn.disabled = true;
-    try {
-      const r = await api('/api/admin/import-extras', { method: 'POST' });
-      $('mMsg').style.color = 'var(--ok)';
-      $('mMsg').textContent = `Importati ${r.imported} su ${r.total} (non abbinati: ${r.skipped.length})`;
-      await load();
-    } catch (err) { $('mMsg').style.color = 'var(--bad)'; $('mMsg').textContent = err.message; }
-    btn.disabled = false;
-  };
 };
 
 // ─── BOOT ──────────────────────────────────────────────────────

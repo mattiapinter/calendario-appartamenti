@@ -8,18 +8,15 @@ const ROOMS = [
   { key: 'tone',   kross: 'casa tone',   rt: 1, oldApt: 3, name: 'Casa Tone',   short: '', place: 'Predazzo' },
 ];
 const ROLES = {
-  mattia:   { label: 'Mattia',   rooms: ['mattia', 'marika', 'tone'], quote: true,  money: true,  admin: true },
-  genitori: { label: 'Genitori', rooms: ['mattia', 'marika', 'tone'], quote: true,  money: true,  admin: false },
-  sardegna: { label: 'Sardegna', rooms: ['mattia', 'marika'],         quote: false, money: false, admin: false },
+  mattia:   { label: 'Mattia',   rooms: ['mattia', 'marika', 'tone'], quote: true,  money: true,  admin: true,  sheets: true },
+  genitori: { label: 'Genitori', rooms: ['mattia', 'marika', 'tone'], quote: true,  money: true,  admin: false, sheets: true },
+  sardegna: { label: 'Sardegna', rooms: ['mattia', 'marika'],         quote: false, money: false, admin: false, sheets: false },
 };
 const SESSION_DAYS = 180;
 const SYNC_PAST_DAYS = 60;      // prenotazioni da 60 giorni fa...
 const SYNC_FUTURE_DAYS = 550;   // ...a circa 18 mesi avanti
 const STANDARD_RATE_ID = '1';   // tariffa "Standard" (Dirette = Standard +0%)
 
-// Vecchio Supabase (solo per l'import una tantum dei campi manuali). Chiave anon gia pubblica nel vecchio repo.
-const OLD_SUPABASE_URL = 'https://qhffvoiomgswhsgjwgje.supabase.co';
-const OLD_SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFoZmZ2b2lvbWdzd2hzZ2p3Z2plIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzgxODI2NTEsImV4cCI6MjA5Mzc1ODY1MX0.0pwNWZfp034I4B2_P5tQk9usQ5IMYhEQWdcYaI2nYrI';
 
 // ─── UTILS ───────────────────────────────────────────────────────
 const enc = new TextEncoder();
@@ -405,7 +402,7 @@ async function apiLogin(env, request) {
 function publicMe(role) {
   const r = ROLES[role];
   return {
-    role, label: r.label, quote: r.quote, money: r.money, admin: r.admin,
+    role, label: r.label, quote: r.quote, money: r.money, admin: r.admin, sheets: r.sheets,
     rooms: ROOMS.filter((x) => r.rooms.includes(x.key)).map(({ key, name, short, place }) => ({ key, name, short, place })),
   };
 }
@@ -421,7 +418,8 @@ async function apiBookings(env, s) {
     const out = {
       id: b.id, room: b.room, guest: b.guest, arrival: b.arrival, departure: b.departure,
       nights: b.nights, guests: b.guests_manual ?? b.guests, phone: b.phone_manual || b.phone,
-      channel: b.channel, status: b.status, lenzuola: !!b.lenzuola, notes: b.notes || '',
+      phone_kross: b.phone || null, phone_manual: !!b.phone_manual,
+      channel: b.channel, status: b.status, lenzuola: [1, 2].includes(Number(b.lenzuola)) ? Number(b.lenzuola) : 0, notes: b.notes || '',
       code: b.code, country: b.country,
     };
     if (s.money) Object.assign(out, { email: b.email, total: b.total, kross_note: b.kross_note, booked_at: b.booked_at });
@@ -431,18 +429,30 @@ async function apiBookings(env, s) {
   return json({ bookings, sync: { ok: meta.last_sync_ok || null, error: meta.last_sync_error || '', summary: meta.last_sync_summary || null } });
 }
 
+// Lenzuola: 0 = non indicato, 1 = da mettere (le diamo noi), 2 = le porta il cliente.
+// Lenzuola e telefono li cambiano solo Mattia e Genitori; le note le possono scrivere tutti.
 async function apiExtras(env, s, request) {
   const body = await request.json().catch(() => ({}));
   const b = await env.DB.prepare('SELECT id, room FROM bookings WHERE id = ?').bind(String(body.id || '')).first();
   if (!b || !s.rooms.includes(b.room)) return err(404, 'Prenotazione non trovata');
-  const phone = body.phone != null ? String(body.phone).trim().slice(0, 40) : null;
-  const guests = body.guests != null && body.guests !== '' ? Math.max(0, Math.min(30, parseInt(body.guests, 10) || 0)) || null : null;
+  const cur = (await env.DB.prepare('SELECT * FROM extras WHERE booking_id = ?').bind(b.id).first()) || {};
+  let lenzuola = Number(cur.lenzuola) || 0;
+  if (body.lenzuola != null && s.sheets) {
+    const v = Number(body.lenzuola);
+    if (![0, 1, 2].includes(v)) return err(400, 'Valore lenzuola non valido');
+    lenzuola = v;
+  }
+  const notes = body.notes != null ? String(body.notes).slice(0, 2000) : (cur.notes || '');
+  // Telefono a mano (vince su quello di Kross); vuoto = torna a quello di Kross
+  let phone = cur.phone ?? null;
+  if (body.phone != null && s.sheets) phone = String(body.phone).replace(/[^\d+ ]/g, '').trim().slice(0, 30) || null;
   await env.DB.prepare(`
     INSERT INTO extras (booking_id, lenzuola, notes, phone, guests, updated_at, updated_by) VALUES (?,?,?,?,?,?,?)
     ON CONFLICT(booking_id) DO UPDATE SET lenzuola=excluded.lenzuola, notes=excluded.notes, phone=excluded.phone,
-      guests=excluded.guests, updated_at=excluded.updated_at, updated_by=excluded.updated_by`).bind(
-    b.id, body.lenzuola ? 1 : 0, String(body.notes || '').slice(0, 2000), phone || null, guests, nowIso(), s.role).run();
-  return json({ ok: true });
+      updated_at=excluded.updated_at, updated_by=excluded.updated_by`).bind(
+    b.id, lenzuola, notes, phone, cur.guests ?? null, nowIso(), s.role).run();
+  const k = await env.DB.prepare('SELECT phone FROM bookings WHERE id = ?').bind(b.id).first();
+  return json({ ok: true, lenzuola, notes, phone: phone || (k && k.phone) || null, phone_kross: (k && k.phone) || null, phone_manual: !!phone });
 }
 
 async function apiQuote(env, s, url) {
@@ -495,30 +505,6 @@ async function apiQuote(env, s, url) {
   });
 }
 
-async function apiImportExtras(env) {
-  const res = await fetch(`${OLD_SUPABASE_URL}/rest/v1/booking_extras?select=*`, {
-    headers: { apikey: OLD_SUPABASE_KEY, Authorization: `Bearer ${OLD_SUPABASE_KEY}` },
-  });
-  if (!res.ok) return err(502, `Supabase: HTTP ${res.status}`);
-  const rows = await res.json();
-  let imported = 0;
-  const skipped = [];
-  for (const r of rows) {
-    const m = String(r.uid || '').match(/^(\d+)-(\d{4}-\d{2}-\d{2})-(\d{4}-\d{2}-\d{2})$/);
-    const room = m && ROOMS.find((x) => x.oldApt === Number(m[1]));
-    if (!room) { skipped.push(r.uid); continue; }
-    const b = await env.DB.prepare('SELECT id FROM bookings WHERE room = ? AND arrival = ? AND departure = ? ORDER BY cancelled LIMIT 1')
-      .bind(room.key, m[2], m[3]).first();
-    if (!b) { skipped.push(r.uid); continue; }
-    const r2 = await env.DB.prepare(`
-      INSERT INTO extras (booking_id, lenzuola, notes, phone, guests, updated_at, updated_by)
-      VALUES (?,?,?,?,?,?, 'import-supabase') ON CONFLICT(booking_id) DO NOTHING`).bind(
-      b.id, r.lenzuola ? 1 : 0, r.notes || '', r.phone || null, r.guests ?? null, r.updated_at || nowIso()).run();
-    if (r2.meta && r2.meta.changes) imported++;
-  }
-  return json({ ok: true, total: rows.length, imported, skipped });
-}
-
 async function handleApi(request, env, url) {
   const path = url.pathname;
   if (path === '/api/login' && request.method === 'POST') return apiLogin(env, request);
@@ -534,10 +520,6 @@ async function handleApi(request, env, url) {
   if (path === '/api/sync' && request.method === 'POST') {
     if (!s.admin) return err(403, 'Non autorizzato');
     return json(await sync(env));
-  }
-  if (path === '/api/admin/import-extras' && request.method === 'POST') {
-    if (!s.admin) return err(403, 'Non autorizzato');
-    return apiImportExtras(env);
   }
   return err(404, 'Non trovato');
 }
