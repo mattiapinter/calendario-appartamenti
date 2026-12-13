@@ -145,6 +145,10 @@ export class Kross {
       // 2FA con Google Authenticator: il codice lo calcoliamo dal segreto KROSS_TOTP_SECRET
       if (!this.totpSecret) throw new Error('Kross chiede il codice 2FA: manca il segreto KROSS_TOTP_SECRET');
       const devices = Array.isArray(data.devices) ? data.devices : [];
+      if (this.debug) {
+        const raw = String(this.totpSecret);
+        console.log('Segreto TOTP:', JSON.stringify({ lunghezza: raw.length, spazi: /\s/.test(raw), minuscole: /[a-z]/.test(raw), cifre_0189: /[0189]/.test(raw), altri: /[^A-Za-z0-9\s=]/.test(raw), valido_base32: raw.toUpperCase().replace(/[\s=]/g, '').replace(/[A-Z2-7]/g, '').length === 0 }));
+      }
       if (this.debug) console.log('2FA Kross:', JSON.stringify({ keys: Object.keys(data).sort(), devices: devices.map((d) => ({ keys: Object.keys(d || {}).sort(), type: d && d['2fa_type'] })) }));
       const candidates = [
         ...devices.filter((d) => d && ['google', 'app'].includes(d['2fa_type'])),
