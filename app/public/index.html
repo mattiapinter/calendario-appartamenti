@@ -8,7 +8,7 @@
 <link rel="icon" href="icon-192.png" type="image/png" sizes="192x192">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.json">
-<meta name="theme-color" content="#EEF1F3">
+<meta name="theme-color" content="#FFFFFF">
 <meta name="color-scheme" content="light">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -65,11 +65,13 @@
   .pin-msg { min-height: 22px; margin-top: 14px; color: var(--bad); font-size: .9rem; font-weight: 600; }
 
   /* ─── APP ─── */
-  #app { max-width: 980px; margin: 0 auto; padding: calc(14px + env(safe-area-inset-top)) 0 calc(110px + env(safe-area-inset-bottom)); }
+  html { background: #FFFFFF; }
+  #app { max-width: 980px; margin: 0 auto; padding: 0 0 calc(110px + env(safe-area-inset-bottom)); }
+  .topbar { background: #FFFFFF; padding: calc(12px + env(safe-area-inset-top)) 0 12px; margin: 0 calc(50% - 50vw); padding-left: calc(50vw - 50%); padding-right: calc(50vw - 50%); }
   .bar-top { display: flex; align-items: center; gap: 12px; padding: 0 18px; }
   .bar-top img { width: 34px; height: 34px; border-radius: 10px; }
   .bar-top .brand { flex: 1; font-family: var(--display); font-weight: 700; font-size: 1.05rem; letter-spacing: -.01em; }
-  .who { height: 36px; padding: 0 12px 0 10px; border-radius: 999px; background: var(--surface); display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: .85rem; }
+  .who { height: 36px; padding: 0 12px 0 10px; border-radius: 999px; background: var(--soft); display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: .85rem; }
   .who i { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
 
   .hero { margin: 18px 18px 0; }
@@ -263,11 +265,11 @@
 </section>
 
 <section id="app" hidden>
-  <div class="bar-top">
+  <div class="topbar"><div class="bar-top">
     <img src="icon.svg" alt="">
     <div class="brand" id="brand">Brigadoi</div>
     <button class="who" id="btnMenu"><i id="syncDot"></i><span id="roleLabel"></span></button>
-  </div>
+  </div></div>
 
   <div class="hero">
     <h1 id="todayTitle"></h1>
