@@ -161,9 +161,29 @@
   .ag-main { flex: 1; min-width: 0; }
   .ag-main b { display: block; font-size: .95rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .ag-main span { font-size: .8rem; color: var(--muted); }
+  .ag-main .flag { display: table; margin-top: 6px; font-size: .74rem; color: var(--ink-2); }
   .flag { flex: none; font-size: .74rem; font-weight: 600; padding: 5px 9px; border-radius: 8px; background: var(--soft); color: var(--ink-2); }
   .flag.put { background: #FDF0DC; color: #8A5310; }
   .flag.no { background: #FBE7E5; color: var(--bad); }
+  .ag-row { display: flex; align-items: stretch; border-top: 1px solid var(--line); }
+  .ag-row:first-child { border-top: 0; }
+  .ag-row .ag-item { border-top: 0; }
+  .ag-call { flex: none; width: 54px; display: grid; place-items: center; color: var(--ok); border-left: 1px solid var(--line); }
+  .cambio { display: inline-block; margin-left: 6px; font-size: .74rem; font-weight: 700; color: #fff; background: var(--ink); padding: 2px 8px; border-radius: 7px; vertical-align: 1px; }
+  details.sard { margin-top: 18px; background: var(--surface); border-radius: var(--r-md); overflow: hidden; }
+  details.sard summary { list-style: none; cursor: pointer; display: flex; align-items: baseline; gap: 10px; padding: 14px; }
+  details.sard summary::-webkit-details-marker { display: none; }
+  details.sard summary span { font-family: var(--display); font-weight: 700; font-size: 1.05rem; }
+  details.sard summary small { color: var(--muted); font-size: .8rem; flex: 1; }
+  details.sard summary::after { content: ''; width: 9px; height: 9px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(45deg); transition: transform .15s; align-self: center; }
+  details.sard[open] summary::after { transform: rotate(-135deg); }
+  .sard-list { border-top: 1px solid var(--line); }
+  .sard-item { display: grid; grid-template-columns: 10px 58px 1fr auto; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 10px 14px; border-top: 1px solid var(--line); font-size: .88rem; }
+  .sard-item:first-child { border-top: 0; }
+  .sard-item i { width: 10px; height: 10px; border-radius: 3px; }
+  .sard-item .sd { font-weight: 600; }
+  .sard-item .st { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sard-item .sr { color: var(--muted); font-size: .8rem; }
   .empty { background: var(--surface); border-radius: var(--r-md); padding: 18px; color: var(--muted); }
 
   .status { margin: 26px 18px 0; display: flex; gap: 8px; align-items: center; color: var(--muted); font-size: .8rem; }
@@ -296,7 +316,7 @@
   </div>
 
   <div class="section">
-    <h2>Prossimi arrivi e partenze</h2>
+    <h2 id="agendaTitle">Prossimi arrivi e partenze</h2>
     <div class="ag" id="agenda"></div>
   </div>
 
@@ -431,6 +451,23 @@ $('chips').addEventListener('click', (e) => {
 function renderToday() {
   const d = now;
   $('todayTitle').textContent = `${DOW[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}`;
+  const hasTone = me.rooms.some((r) => r.key === 'tone');
+  if (hasTone) {
+    // In cima parlo solo di Casa Tone, l'unica gestita direttamente
+    const tb = bookings.filter((x) => x.room === 'tone');
+    const inn = tb.find((x) => x.arrival === todayS), out = tb.find((x) => x.departure === todayS);
+    const stay = tb.find((x) => x.arrival < todayS && x.departure > todayS);
+    let msg;
+    if (inn && out) msg = `Casa Tone: oggi cambio, parte ${surname(out.guest)} e arriva ${surname(inn.guest)}.`;
+    else if (inn) msg = `Casa Tone: oggi arriva ${surname(inn.guest)}${inn.guests ? `, ${inn.guests} ospiti` : ''}.`;
+    else if (out) msg = `Casa Tone: oggi parte ${surname(out.guest)}.`;
+    else if (stay) msg = `Casa Tone: c'è ${surname(stay.guest)} fino a ${DOW[pd(stay.departure).getDay()]} ${pd(stay.departure).getDate()}.`;
+    else msg = 'Casa Tone: oggi è libera.';
+    const next = tb.filter((x) => x.arrival > todayS).sort((x, y) => x.arrival.localeCompare(y.arrival))[0];
+    if (next) msg += ` Prossimo arrivo ${DOW[pd(next.arrival).getDay()]} ${pd(next.arrival).getDate()}${pd(next.arrival).getMonth() !== d.getMonth() ? ` ${MONTHS[pd(next.arrival).getMonth()]}` : ''}, ${surname(next.guest)}.`;
+    $('todaySub').textContent = msg;
+    return;
+  }
   const inn = bookings.filter((b) => active.has(b.room) && b.arrival === todayS).length;
   const out = bookings.filter((b) => active.has(b.room) && b.departure === todayS).length;
   const occ = bookings.filter((b) => active.has(b.room) && b.arrival <= todayS && b.departure > todayS).length;
@@ -549,27 +586,63 @@ window.addEventListener('resize', () => { if (me) renderAll(); });
 
 // ─── AGENDA ────────────────────────────────────────────────────
 const ICON_IN = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="m10 17 5-5-5-5"/><path d="M15 12H3"/></svg>';
+const ICON_PHONE = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.5c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/></svg>';
 const ICON_OUT = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>';
-function renderAgenda() {
-  const until = addD(todayS, 21), ev = [];
+function agendaEvents(rooms, days) {
+  const until = addD(todayS, days), ev = [];
   for (const b of bookings) {
-    if (!active.has(b.room)) continue;
+    if (!rooms.includes(b.room) || !active.has(b.room)) continue;
     if (b.arrival >= todayS && b.arrival <= until) ev.push({ d: b.arrival, t: 'in', b });
     if (b.departure >= todayS && b.departure <= until) ev.push({ d: b.departure, t: 'out', b });
   }
   ev.sort((a, b) => a.d.localeCompare(b.d) || (a.t === 'out' ? -1 : 1));
-  if (!ev.length) { $('agenda').innerHTML = '<div class="empty">Nessun arrivo o partenza nelle prossime tre settimane.</div>'; return; }
   const by = {}; for (const e of ev) (by[e.d] ||= []).push(e);
-  $('agenda').innerHTML = Object.entries(by).map(([d, list]) => `
-    <div class="ag-day"><h3>${d === todayS ? 'Oggi, ' : d === addD(todayS, 1) ? 'Domani, ' : ''}${fmtLong(d)}</h3>
-      <div class="ag-list">${list.map(({ t, b }) => `
-        <button class="ag-item" data-id="${esc(b.id)}">
-          <span class="ag-ico" style="background:${COLORS[b.room].s};color:${COLORS[b.room].c}">${t === 'in' ? ICON_IN : ICON_OUT}</span>
-          <span class="ag-main"><b>${t === 'in' ? 'Arriva' : 'Parte'} ${esc(b.guest || 'Ospite')}</b>
-            <span>${esc(roomOf(b.room).name)}${b.guests ? `, ${b.guests} ospiti` : ''}, ${b.nights} notti</span></span>
-          ${t === 'in' ? `<span class="flag ${LEN[b.lenzuola].cls}">${LEN[b.lenzuola].short}</span>` : ''}
-        </button>`).join('')}</div>
-    </div>`).join('');
+  return by;
+}
+const dayLabel = (d) => `${d === todayS ? 'Oggi, ' : d === addD(todayS, 1) ? 'Domani, ' : ''}${fmtLong(d)}`;
+function agendaFull(by, showRoom = true) {
+  return Object.entries(by).map(([d, list]) => {
+    const cambio = list.some((e) => e.t === 'in') && list.some((e) => e.t === 'out') && new Set(list.map((e) => e.b.room)).size < list.length;
+    return `<div class="ag-day"><h3>${dayLabel(d)}${cambio ? ' <span class="cambio">Cambio</span>' : ''}</h3>
+      <div class="ag-list">${list.map(({ t, b }) => {
+        const tel = (b.phone || '').replace(/[^\d+]/g, '');
+        return `<div class="ag-row">
+          <button class="ag-item" data-id="${esc(b.id)}">
+            <span class="ag-ico" style="background:${COLORS[b.room].s};color:${COLORS[b.room].c}">${t === 'in' ? ICON_IN : ICON_OUT}</span>
+            <span class="ag-main"><b>${t === 'in' ? 'Arriva' : 'Parte'} ${esc(b.guest || 'Ospite')}</b>
+              <span>${showRoom ? `${esc(roomOf(b.room).name)}, ` : ''}${b.guests ? `${b.guests} ospiti, ` : ''}${b.nights} notti</span>
+              ${t === 'in' ? `<span class="flag ${LEN[b.lenzuola].cls}">${LEN[b.lenzuola].short}</span>` : ''}</span>
+          </button>
+          ${t === 'in' && tel ? `<a class="ag-call" href="tel:${esc(tel)}" aria-label="Chiama ${esc(b.guest || 'ospite')}">${ICON_PHONE}</a>` : ''}
+        </div>`;
+      }).join('')}</div></div>`;
+  }).join('');
+}
+function renderAgenda() {
+  const hasTone = me.rooms.some((r) => r.key === 'tone');
+  const sard = me.rooms.filter((r) => r.key !== 'tone').map((r) => r.key);
+  if (!hasTone) {
+    const by = agendaEvents(sard, 21);
+    $('agendaTitle').textContent = 'Prossimi arrivi e partenze';
+    $('agenda').innerHTML = Object.keys(by).length ? agendaFull(by) : '<div class="empty">Nessun arrivo o partenza nelle prossime tre settimane.</div>';
+    return;
+  }
+  $('agendaTitle').textContent = 'Arrivi e partenze, Casa Tone';
+  let html = '';
+  if (active.has('tone')) {
+    const by = agendaEvents(['tone'], 30);
+    html += Object.keys(by).length ? agendaFull(by, false) : '<div class="empty">Nessun arrivo o partenza a Casa Tone nei prossimi 30 giorni.</div>';
+  }
+  const sardActive = sard.filter((k) => active.has(k));
+  if (sard.length && sardActive.length) {
+    const by = agendaEvents(sardActive, 30);
+    const n = Object.values(by).reduce((a, l) => a + l.length, 0);
+    html += `<details class="sard" ${active.has('tone') ? '' : 'open'}><summary><span>Sardegna</span><small>${n ? (n === 1 ? '1 movimento' : `${n} movimenti`) + ' nei prossimi 30 giorni' : 'nessun movimento nei prossimi 30 giorni'}</small></summary>
+      ${n ? `<div class="sard-list">${Object.entries(by).map(([d, list]) => list.map(({ t, b }) => `
+        <button class="sard-item" data-id="${esc(b.id)}"><i style="background:${COLORS[b.room].c}"></i><span class="sd">${fmtShort(d)}</span><span class="st">${t === 'in' ? 'arriva' : 'parte'} ${esc(surname(b.guest))}</span><span class="sr">${esc(roomOf(b.room).name)}</span></button>`).join('')).join('')}</div>` : ''}
+    </details>`;
+  }
+  $('agenda').innerHTML = html;
 }
 $('agenda').addEventListener('click', (e) => { const it = e.target.closest('[data-id]'); if (it) openBooking(it.dataset.id); });
 
