@@ -64,6 +64,14 @@ GitHub (repo privato con dentro la cartella `app/` e il workflow), Settings > Se
 Primo giro a mano: GitHub > Actions > "Sync Kross -> calendario" > Run workflow. Deve finire in verde con "OK: N prenotazioni".
 Poi si può spegnere n8n.
 
+## Timer ogni 3 ore
+
+GitHub da solo salta spesso gli orari dei workflow pianificati. Per questo il timer vero è sul Worker Cloudflare
+(`crons` in `wrangler.toml`): ogni 3 ore chiama GitHub e fa partire "Sync Kross -> calendario".
+Serve il segreto `GH_DISPATCH_TOKEN` sul Worker: un token GitHub "fine-grained" limitato al repo
+`calendario-appartamenti` con permesso **Actions: Read and write**. Si imposta con
+`npx wrangler secret put GH_DISPATCH_TOKEN`. Lo stesso token fa funzionare il pulsante "Aggiorna adesso da Kross" (profilo Mattia).
+
 ## Se qualcosa non va
 
 - Pallino rosso o arancione in alto: l'ultimo aggiornamento da Kross è vecchio. Dal profilo Mattia il messaggio d'errore è scritto in fondo alla pagina.

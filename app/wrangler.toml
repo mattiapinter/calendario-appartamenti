@@ -7,10 +7,10 @@ compatibility_date = "2026-01-01"
 directory = "./public"
 binding = "ASSETS"
 
-# Niente cron qui: Kross blocca le richieste dai Worker Cloudflare.
-# Il controllo ogni 3 ore lo fa GitHub Actions (sync-runner.mjs) e manda i dati a /api/ingest.
+# Kross blocca le richieste dai Worker Cloudflare, quindi la lettura la fa GitHub Actions (sync-runner.mjs).
+# Il timer però sta qui: ogni 3 ore il Worker chiede a GitHub di lanciare il sync (GitHub da solo salta orari).
 [triggers]
-crons = []
+crons = ["5 */3 * * *"]
 
 [[d1_databases]]
 binding = "DB"

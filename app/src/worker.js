@@ -531,9 +531,33 @@ async function handleApi(request, env, url) {
   if (path === '/api/quote') return apiQuote(env, s, url);
   if (path === '/api/sync' && request.method === 'POST') {
     if (!s.admin) return err(403, 'Non autorizzato');
-    return json(await sync(env));
+    return json(await dispatchSync(env));
   }
   return err(404, 'Non trovato');
+}
+
+// GitHub non garantisce gli orari dei workflow pianificati (a volte salta ore).
+// Il timer di Cloudflare è affidabile: ogni 3 ore chiede a GitHub di lanciare il sync.
+async function dispatchSync(env) {
+  if (!env.GH_DISPATCH_TOKEN) return { ok: false, error: 'Manca GH_DISPATCH_TOKEN' };
+  const repo = env.GH_REPO || 'mattiapinter/calendario-appartamenti';
+  const res = await fetch(`https://api.github.com/repos/${repo}/actions/workflows/sync-kross.yml/dispatches`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${env.GH_DISPATCH_TOKEN}`,
+      Accept: 'application/vnd.github+json',
+      'User-Agent': 'calendario-appartamenti',
+      'X-GitHub-Api-Version': '2022-11-28',
+    },
+    body: JSON.stringify({ ref: 'main' }),
+  });
+  if (res.status !== 204) {
+    const t = await res.text().catch(() => '');
+    await setMeta(env, { last_dispatch_error: `${nowIso()} HTTP ${res.status} ${t.slice(0, 200)}` });
+    return { ok: false, error: `GitHub HTTP ${res.status}` };
+  }
+  await setMeta(env, { last_dispatch_ok: nowIso() });
+  return { ok: true };
 }
 
 export default {
@@ -543,5 +567,8 @@ export default {
       try { return await handleApi(request, env, url); } catch (e) { return err(500, e.message); }
     }
     return env.ASSETS.fetch(request);
+  },
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(dispatchSync(env));
   },
 };
