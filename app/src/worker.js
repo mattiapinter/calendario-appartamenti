@@ -3,13 +3,13 @@
 
 // ─── CONFIGURAZIONE ──────────────────────────────────────────────
 const ROOMS = [
+  { key: 'tone',   kross: 'casa tone',   rt: 1, oldApt: 3, name: 'Casa Tone',   short: '', place: 'Predazzo' },
   { key: 'mattia', kross: 'casa mattia', rt: 2, oldApt: 1, name: 'Casa Mattia', short: 'Bilo', place: 'Sardegna' },
   { key: 'marika', kross: 'casa marika', rt: 3, oldApt: 2, name: 'Casa Marika', short: 'Trilo', place: 'Sardegna' },
-  { key: 'tone',   kross: 'casa tone',   rt: 1, oldApt: 3, name: 'Casa Tone',   short: '', place: 'Predazzo' },
 ];
 const ROLES = {
-  mattia:   { label: 'Mattia',   rooms: ['mattia', 'marika', 'tone'], quote: true,  money: true,  admin: true,  sheets: true },
-  genitori: { label: 'Genitori', rooms: ['mattia', 'marika', 'tone'], quote: true,  money: true,  admin: false, sheets: true },
+  mattia:   { label: 'Mattia',   rooms: ['tone', 'mattia', 'marika'], quote: true,  money: true,  admin: true,  sheets: true },
+  genitori: { label: 'Genitori', rooms: ['tone', 'mattia', 'marika'], quote: true,  money: true,  admin: false, sheets: true },
   sardegna: { label: 'Sardegna', rooms: ['mattia', 'marika'],         quote: false, money: false, admin: false, sheets: false },
 };
 const SESSION_DAYS = 180;
