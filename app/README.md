@@ -17,6 +17,7 @@ Sostituisce il flusso n8n + `prenotazioni.json` su GitHub.
 | `public/index.html` | Il calendario (PWA, si aggiunge alla schermata Home) |
 | `schema.sql` | Tabelle del database D1 |
 | `wrangler.toml` | Configurazione Cloudflare, regole del preventivo |
+| `test/calendario.test.js` | Prove su database finto: `npm test` (Node 22) |
 
 ## Profili
 
@@ -73,6 +74,10 @@ Serve il segreto `GH_DISPATCH_TOKEN` sul Worker: un token GitHub "fine-grained" 
 `npx wrangler secret put GH_DISPATCH_TOKEN`. Lo stesso token fa funzionare il pulsante "Aggiorna adesso da Kross" (profilo Mattia).
 
 ## Se qualcosa non va
+
+- Se Kross manda zero prenotazioni o una risposta in formato sconosciuto, il giro si ferma con un errore e **non cancella niente**. Il pallino diventa arancione, poi rosso.
+- Errori del timer (per esempio token mancante) compaiono dal profilo Mattia come "Timer: ...".
+- PIN: al massimo 8 tentativi ogni 15 minuti per indirizzo, anche se arrivano tutti insieme. Un accesso riuscito azzera il conto.
 
 - Pallino rosso o arancione in alto: l'ultimo aggiornamento da Kross è vecchio. Dal profilo Mattia il messaggio d'errore è scritto in fondo alla pagina.
 - Il workflow su GitHub è rosso: apri il giro fallito per leggere l'errore (nei log ci sono solo numeri, mai dati ospiti).

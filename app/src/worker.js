@@ -183,15 +183,17 @@ export class Kross {
       'date_reservation', 'last_update', 'tot_charge', 'note',
     ];
     const rows = [];
-    for (let offset = 0, page = 0; page < 30; page++) {
+    // Un elenco letto a metà farebbe sembrare cancellate le prenotazioni mancanti: meglio fermarsi con un errore
+    for (let offset = 0, page = 0; ; page++) {
+      if (page >= 30) throw new Error('Kross: troppe pagine di prenotazioni, elenco incompleto');
       const res = await this.call(`/reservations?offset=${offset}&limit=200`, {
         id_property: 1, date_from: from, date_to: to, q: '', columns,
       });
-      const rd = (res && res.data && res.data.rdata) || {};
-      const batch = rd.rows || [];
-      rows.push(...batch);
-      if (!rd.has_next_page || batch.length === 0) break;
-      offset += batch.length;
+      const rd = res && res.data && res.data.rdata;
+      if (!rd || !Array.isArray(rd.rows)) throw new Error('Kross: risposta prenotazioni in un formato sconosciuto');
+      rows.push(...rd.rows);
+      if (!rd.has_next_page || rd.rows.length === 0) break;
+      offset += rd.rows.length;
     }
     return rows;
   }
@@ -287,6 +289,8 @@ export async function applySync(env, payload) {
   const started = nowIso();
   const { from, to, bookings = [], days = [], warning = '' } = payload || {};
   if (!isDate(from) || !isDate(to)) throw new Error('Payload non valido');
+  // Tre case su 20 mesi senza nemmeno una prenotazione non succede: e' un errore di lettura, non cancello niente
+  if (!bookings.length) throw new Error('Kross ha mandato zero prenotazioni: non cancello niente');
   const stmts = bookings.filter((b) => ROOMS.some((r) => r.key === b.room) && isDate(b.arrival)).map((b) =>
     env.DB.prepare(`
       INSERT INTO bookings (id, reservation_id, code, room, guest, arrival, departure, nights, guests, phone, email,
@@ -382,18 +386,18 @@ function roleForPin(env, pin) {
 // ─── API ─────────────────────────────────────────────────────────
 async function apiLogin(env, request) {
   const ip = request.headers.get('cf-connecting-ip') || 'local';
-  const since = Date.now() - 15 * 60e3;
-  const { count } = await env.DB.prepare('SELECT COUNT(*) AS count FROM login_attempts WHERE ip = ? AND ts > ?').bind(ip, since).first();
-  if (count >= 8) return err(429, 'Troppi tentativi. Riprova tra 15 minuti.');
+  const now = Date.now();
+  // Prima registro il tentativo, poi conto: cosi' anche tante richieste insieme ne fanno passare al massimo 8
+  const [, , counted] = await env.DB.batch([
+    env.DB.prepare('DELETE FROM login_attempts WHERE ts < ?').bind(now - 864e5),
+    env.DB.prepare('INSERT INTO login_attempts (ip, ts) VALUES (?, ?)').bind(ip, now),
+    env.DB.prepare('SELECT COUNT(*) AS count FROM login_attempts WHERE ip = ? AND ts > ?').bind(ip, now - 15 * 60e3),
+  ]);
+  if (counted.results[0].count > 8) return err(429, 'Troppi tentativi. Riprova tra 15 minuti.');
   const { pin } = await request.json().catch(() => ({}));
   const role = roleForPin(env, String(pin || '').trim());
-  if (!role) {
-    await env.DB.batch([
-      env.DB.prepare('INSERT INTO login_attempts (ip, ts) VALUES (?, ?)').bind(ip, Date.now()),
-      env.DB.prepare('DELETE FROM login_attempts WHERE ts < ?').bind(Date.now() - 864e5),
-    ]);
-    return err(401, 'PIN non valido');
-  }
+  if (!role) return err(401, 'PIN non valido');
+  await env.DB.prepare('DELETE FROM login_attempts WHERE ip = ?').bind(ip).run();
   const token = await makeSession(env, role);
   return json(publicMe(role), 200, { 'set-cookie': sessionCookie(token, SESSION_DAYS * 86400) });
 }
@@ -425,7 +429,8 @@ async function apiBookings(env, s) {
     return out;
   });
   const meta = await getMeta(env);
-  return json({ bookings, sync: { ok: meta.last_sync_ok || null, error: meta.last_sync_error || '', summary: meta.last_sync_summary || null } });
+  const error = [meta.last_sync_error, meta.last_dispatch_error && `Timer: ${meta.last_dispatch_error}`].filter(Boolean).join('. ');
+  return json({ bookings, sync: { ok: meta.last_sync_ok || null, error, summary: meta.last_sync_summary || null } });
 }
 
 // Lenzuola: 0 = non indicato, 1 = da mettere (le diamo noi), 2 = le porta il cliente.
@@ -538,25 +543,32 @@ async function handleApi(request, env, url) {
 
 // GitHub non garantisce gli orari dei workflow pianificati (a volte salta ore).
 // Il timer di Cloudflare è affidabile: ogni 3 ore chiede a GitHub di lanciare il sync.
+// Ogni errore resta scritto in last_dispatch_error, cosi' il calendario lo mostra invece di tacere.
 async function dispatchSync(env) {
-  if (!env.GH_DISPATCH_TOKEN) return { ok: false, error: 'Manca GH_DISPATCH_TOKEN' };
+  const fallito = async (error) => {
+    await setMeta(env, { last_dispatch_error: `${nowIso()} ${error}` });
+    return { ok: false, error };
+  };
+  if (!env.GH_DISPATCH_TOKEN) return fallito('Manca GH_DISPATCH_TOKEN: il timer ogni 3 ore non parte');
   const repo = env.GH_REPO || 'mattiapinter/calendario-appartamenti';
-  const res = await fetch(`https://api.github.com/repos/${repo}/actions/workflows/sync-kross.yml/dispatches`, {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${env.GH_DISPATCH_TOKEN}`,
-      Accept: 'application/vnd.github+json',
-      'User-Agent': 'calendario-appartamenti',
-      'X-GitHub-Api-Version': '2022-11-28',
-    },
-    body: JSON.stringify({ ref: 'main' }),
-  });
+  let res;
+  try {
+    res = await fetch(`https://api.github.com/repos/${repo}/actions/workflows/sync-kross.yml/dispatches`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${env.GH_DISPATCH_TOKEN}`,
+        Accept: 'application/vnd.github+json',
+        'User-Agent': 'calendario-appartamenti',
+        'X-GitHub-Api-Version': '2022-11-28',
+      },
+      body: JSON.stringify({ ref: 'main' }),
+    });
+  } catch (e) { return fallito(`GitHub non raggiungibile: ${e.message}`); }
   if (res.status !== 204) {
     const t = await res.text().catch(() => '');
-    await setMeta(env, { last_dispatch_error: `${nowIso()} HTTP ${res.status} ${t.slice(0, 200)}` });
-    return { ok: false, error: `GitHub HTTP ${res.status}` };
+    return fallito(`GitHub HTTP ${res.status} ${t.slice(0, 200)}`);
   }
-  await setMeta(env, { last_dispatch_ok: nowIso() });
+  await setMeta(env, { last_dispatch_ok: nowIso(), last_dispatch_error: '' });
   return { ok: true };
 }
 
